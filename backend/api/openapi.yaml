@@ -1,0 +1,98 @@
+openapi: 3.1.0
+info:
+  title: Reddeaux API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /readyz:
+    get:
+      operationId: getReadiness
+      responses:
+        "200":
+          description: Database and cache are available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessResponse"
+        "503":
+          description: One or more dependencies are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessResponse"
+  /api/v1/system/status:
+    get:
+      operationId: getSystemStatus
+      summary: Report active providers and dependency health
+      responses:
+        "200":
+          description: Current system status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemStatus"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        mode:
+          type: string
+    ReadinessResponse:
+      type: object
+      additionalProperties: false
+      required: [status, database, cache]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        database:
+          $ref: "#/components/schemas/ComponentResponse"
+        cache:
+          $ref: "#/components/schemas/ComponentResponse"
+    ComponentResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        error:
+          type: string
+    SystemStatus:
+      type: object
+      additionalProperties: false
+      required: [environment, database, cache, databaseReady, cacheReady, checkedAt]
+      properties:
+        environment:
+          type: string
+        database:
+          type: string
+          enum: [sqlite, postgres, supabase]
+        cache:
+          type: string
+          enum: [memory, redis]
+        databaseReady:
+          type: boolean
+        cacheReady:
+          type: boolean
+        checkedAt:
+          type: string
+          format: date-time

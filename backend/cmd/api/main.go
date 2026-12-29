@@ -1,0 +1,78 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/reddeaux/reddeaux/internal/config"
+	"github.com/reddeaux/reddeaux/internal/handler"
+	"github.com/reddeaux/reddeaux/internal/provider/cache"
+	"github.com/reddeaux/reddeaux/internal/provider/database"
+	"github.com/reddeaux/reddeaux/internal/service"
+	"github.com/reddeaux/reddeaux/migrations"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	cfg, err := config.Load()
+	if err != nil {
+		logger.Error("load config", "error", err)
+		os.Exit(1)
+	}
+
+	db, err := database.Open(cfg.Database)
+	if err != nil {
+		logger.Error("open database", "error", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	migrationCtx, cancelMigration := context.WithTimeout(context.Background(), 30*time.Second)
+	if err := migrations.Migrate(migrationCtx, db); err != nil {
+		cancelMigration()
+		logger.Error("run migrations", "error", err)
+		os.Exit(1)
+	}
+	cancelMigration()
+
+	cacheProvider, err := cache.Open(cfg.Cache)
+	if err != nil {
+		logger.Error("open cache", "error", err)
+		os.Exit(1)
+	}
+	defer cacheProvider.Close()
+
+	system := service.NewSystem(cfg.Environment, db, cacheProvider)
+	server := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	shutdown := make(chan os.Signal, 1)
+	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-shutdown
+		ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTime)
+		defer cancel()
+		logger.Info("shutting down")
+		if err := server.Shutdown(ctx); err != nil {
+			logger.Error("graceful shutdown", "error", err)
+		}
+	}()
+
+	logger.Info("api listening", "address", cfg.HTTPAddr, "database", cfg.Database.Driver, "cache", cfg.Cache.Driver)
+	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		logger.Error("api stopped", "error", err)
+		os.Exit(1)
+	}
+}

@@ -1,0 +1,56 @@
+# Reddeaux
+
+Reddeaux is a modular, stateless, Kubernetes-ready community platform. The repository is organized as a Next.js frontend, Go API, and deployment manifests.
+
+## Prerequisites
+
+- Docker Desktop or a Docker Engine with the Compose plugin
+- Git
+
+All builds, migrations, tests, and smoke checks run in containers. No host Go, Node.js, PostgreSQL, or Redis installation is required.
+
+On Windows, if Docker Desktop is installed per-user and `docker` is not already on `PATH`, use:
+
+```powershell
+$env:Path += ";$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
+```
+
+## Local SQLite profile
+
+```sh
+docker compose -f deploy/docker-compose.yml --profile sqlite up --build -d
+docker compose -f deploy/docker-compose.yml --profile sqlite --profile smoke run --rm smoke \
+  "curl --retry 20 --retry-delay 2 --retry-connrefused -fsS http://api:8080/readyz"
+```
+
+The SQLite profile runs only the API, frontend, and a volume-backed SQLite database with the in-memory cache provider.
+
+## Full production-like profile
+
+```sh
+docker compose -f deploy/docker-compose.yml --profile full up --build -d
+docker compose -f deploy/docker-compose.yml --profile full --profile smoke run --rm smoke \
+  "curl --retry 20 --retry-delay 2 --retry-connrefused -fsS http://api:8080/readyz"
+```
+
+The full profile includes PostgreSQL 16, Redis 7, and MinIO.
+
+## Verification
+
+```sh
+make build
+make test
+docker compose -f deploy/docker-compose.yml --profile sqlite up --build -d
+make smoke-sqlite
+docker compose -f deploy/docker-compose.yml --profile full up --build -d
+make smoke-full
+make down
+```
+
+The API exposes `GET /healthz`, `GET /readyz`, and `GET /api/v1/system/status`.
+
+## Kubernetes
+
+Copy `deploy/k8s/secret.example.yaml` to a non-versioned secret manifest and replace every `CHANGE_ME` value, then apply the namespace and resources in dependency order. The backend HPA requires a metrics server, and the ingress references the `community-tls` TLS secret.
+
+See [PROJECT_MAP.md](PROJECT_MAP.md) for architecture, milestones, and exact handoff notes.

@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: reddeaux
+  namespace: reddeaux
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - community.example.com
+        - api.community.example.com
+      secretName: community-tls
+  rules:
+    - host: community.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: reddeaux-frontend
+                port:
+                  number: 80
+    - host: api.community.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: reddeaux-backend
+                port:
+                  number: 8080
