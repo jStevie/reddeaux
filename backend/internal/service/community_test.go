@@ -17,7 +17,7 @@ import (
 )
 
 func TestCommunityCreationRulesAndMembership(t *testing.T) {
-	communityService, users, settings, _, cleanup := testCommunityServices(t)
+	communityService, users, settings, _, _, cleanup := testCommunityServices(t)
 	defer cleanup()
 	ctx := context.Background()
 	owner, err := users.Create(ctx, repository.StoredUser{User: models.User{
@@ -67,7 +67,7 @@ func TestCommunityCreationRulesAndMembership(t *testing.T) {
 }
 
 func TestLocalStorageValidatesAndPersistsMedia(t *testing.T) {
-	_, _, settings, storage, cleanup := testCommunityServices(t)
+	_, _, settings, storage, _, cleanup := testCommunityServices(t)
 	defer cleanup()
 	invalid := []byte("not an image")
 	if _, err := storage.Upload(context.Background(), bytes.NewReader(invalid), int64(len(invalid)), "text/plain"); err != ErrMIMEType {
@@ -89,7 +89,7 @@ func TestLocalStorageValidatesAndPersistsMedia(t *testing.T) {
 	_ = settings
 }
 
-func testCommunityServices(t *testing.T) (*CommunityService, repository.UserRepository, *SettingsService, *StorageService, func()) {
+func testCommunityServices(t *testing.T) (*CommunityService, repository.UserRepository, *SettingsService, *StorageService, database.Store, func()) {
 	t.Helper()
 	db, err := database.Open(config.Database{Driver: "sqlite", URL: ":memory:", MaxOpenConns: 1, MaxIdleConns: 1})
 	if err != nil {
@@ -111,5 +111,5 @@ func testCommunityServices(t *testing.T) (*CommunityService, repository.UserRepo
 	users := repository.NewUsers(db)
 	community := NewCommunities(repository.NewCommunities(db), settings)
 	storage := NewStorage(settings, t.TempDir(), "/media")
-	return community, users, settings, storage, func() { _ = db.Close() }
+	return community, users, settings, storage, db, func() { _ = db.Close() }
 }

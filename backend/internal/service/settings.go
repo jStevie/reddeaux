@@ -192,6 +192,9 @@ var allowedSettings = map[string]bool{
 	"storage.secret_key":                 true,
 	"storage.max_upload_bytes":           false,
 	"storage.allowed_mime":               false,
+	"feature.media_galleries":            false,
+	"feature.polls":                      false,
+	"feed.page_size":                     false,
 }
 
 func cacheKey(key string) string {
@@ -229,7 +232,7 @@ func validateSetting(key, value string) error {
 		if !prefixPattern.MatchString(value) {
 			return fmt.Errorf("%s must contain 1-16 lowercase letters, numbers, underscores, hyphens, or @", key)
 		}
-	case "feature.user_flairs", "feature.post_flairs":
+	case "feature.user_flairs", "feature.post_flairs", "feature.media_galleries", "feature.polls":
 		if _, err := strconv.ParseBool(value); err != nil {
 			return fmt.Errorf("%s must be true or false", key)
 		}
@@ -250,6 +253,11 @@ func validateSetting(key, value string) error {
 			if !strings.Contains(mediaType, "/") || strings.ContainsAny(mediaType, " \t\r\n") {
 				return errors.New("storage.allowed_mime must be a comma-separated MIME type list")
 			}
+		}
+	case "feed.page_size":
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 5 || parsed > 100 {
+			return errors.New("feed.page_size must be between 5 and 100")
 		}
 	case "auth.cookie.domain":
 		if strings.ContainsAny(value, "/: \t\r\n") {

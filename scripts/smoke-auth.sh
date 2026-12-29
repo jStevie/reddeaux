@@ -51,6 +51,20 @@ curl -fsS -b "${cookie}" \
   "${api_url}/api/v1/communities/smoke_space/flairs"
 curl -fsS "${api_url}/api/v1/communities/smoke_space/flairs" | grep -q '"label":"News"'
 
+post_json="$(curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"communitySlug":"smoke_space","postType":"text","title":"Smoke post","body":"A **Markdown** post."}' \
+  "${api_url}/api/v1/posts")"
+post_id="$(printf '%s' "${post_json}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
+curl -fsS "${api_url}/api/v1/posts?sort=hot&time=day&community=smoke_space" | grep -q "${post_id}"
+curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"direction":1}' \
+  "${api_url}/api/v1/posts/${post_id}/vote" | grep -q '"score":1'
+curl -fsS "${api_url}/api/v1/posts/${post_id}" | grep -q '"title":"Smoke post"'
+
 if [ "${SMOKE_STORAGE_DRIVER:-local}" = "minio" ]; then
   curl -fsS -b "${cookie}" -X PATCH \
     -H "Origin: http://localhost:3000" \
@@ -65,7 +79,13 @@ upload="$(curl -fsS -b "${cookie}" \
   -F "file=@/tmp/smoke.png;type=image/png" \
   "${api_url}/api/v1/media")"
 media_url="$(printf '%s' "${upload}" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p' | sed 's/\\u0026/\&/g')"
+media_key="$(printf '%s' "${upload}" | sed -n 's/.*"key":"\([^"]*\)".*/\1/p')"
 case "${media_url}" in
   http://*|https://*) curl -fsS "${media_url}" >/dev/null ;;
   *) curl -fsS "${api_url}${media_url}" >/dev/null ;;
 esac
+curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d "{\"communitySlug\":\"smoke_space\",\"postType\":\"gallery\",\"title\":\"Smoke gallery\",\"media\":[{\"storageKey\":\"${media_key}\",\"url\":\"/ignored\",\"contentType\":\"image/png\",\"position\":0}]}" \
+  "${api_url}/api/v1/posts" >/dev/null

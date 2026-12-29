@@ -57,6 +57,40 @@ export type Flair = {
   position: number;
 };
 
+export type Post = {
+  id: string;
+  communitySlug: string;
+  communityName: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  postType: "text" | "link" | "gallery";
+  title: string;
+  body: string;
+  linkUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImageUrl?: string;
+  flairLabel?: string;
+  flairColor?: string;
+  score: number;
+  upvotes: number;
+  downvotes: number;
+  viewerVote: number;
+  commentCount: number;
+  media: PostMedia[];
+  isPinned: boolean;
+  isLocked: boolean;
+  createdAt: string;
+};
+
+export type PostMedia = {
+  id?: string;
+  storageKey: string;
+  url: string;
+  contentType: string;
+  position: number;
+};
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);

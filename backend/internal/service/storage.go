@@ -78,6 +78,14 @@ func (s *StorageService) Open(ctx context.Context, key string) (io.ReadCloser, s
 	return provider.Open(ctx, key)
 }
 
+func (s *StorageService) URL(ctx context.Context, key string) (string, error) {
+	provider, err := s.provider(ctx)
+	if err != nil {
+		return "", err
+	}
+	return provider.URL(ctx, key)
+}
+
 func (s *StorageService) provider(ctx context.Context) (storage.Provider, error) {
 	driver, err := s.settings.String(ctx, "storage.driver")
 	if err != nil {

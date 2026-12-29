@@ -14,6 +14,7 @@ import (
 	"github.com/reddeaux/reddeaux/internal/handler"
 	"github.com/reddeaux/reddeaux/internal/provider/cache"
 	"github.com/reddeaux/reddeaux/internal/provider/database"
+	"github.com/reddeaux/reddeaux/internal/provider/linkpreview"
 	"github.com/reddeaux/reddeaux/internal/provider/secret"
 	"github.com/reddeaux/reddeaux/internal/repository"
 	"github.com/reddeaux/reddeaux/internal/service"
@@ -65,11 +66,17 @@ func main() {
 	communities := service.NewCommunities(repository.NewCommunities(db), settings)
 	storage := service.NewStorage(settings, cfg.StorageRoot, cfg.MediaBaseURL)
 	communityHandler := handler.NewCommunity(communities, storage, users)
+	postsRepository := repository.NewPosts(db)
+	postService := service.NewPosts(postsRepository, communities, settings, linkpreview.New(), storage)
+	postHandler := handler.NewPosts(postService)
 
 	system := service.NewSystem(cfg.Environment, db, cacheProvider)
+	jobContext, cancelJobs := context.WithCancel(context.Background())
+	defer cancelJobs()
+	go service.NewJobs(cacheProvider, postsRepository, logger).Start(jobContext)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, sessions, cacheProvider, authHandler, adminHandler, communityHandler),
+		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, sessions, cacheProvider, authHandler, adminHandler, communityHandler, postHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

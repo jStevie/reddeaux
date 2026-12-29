@@ -387,8 +387,99 @@ paths:
       responses:
         "200":
           description: Community or public user profile
+  /api/v1/posts:
+    get:
+      operationId: listPosts
+      parameters:
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [hot, new, top, controversial]
+        - name: time
+          in: query
+          schema:
+            type: string
+            enum: [hour, day, week, month, year, all]
+        - name: community
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ranked posts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [posts]
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Post"
+    post:
+      operationId: createPost
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePostRequest"
+      responses:
+        "201":
+          description: Post created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+  /api/v1/posts/{postID}:
+    get:
+      operationId: getPost
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      responses:
+        "200":
+          description: Post detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+  /api/v1/posts/{postID}/vote:
+    post:
+      operationId: votePost
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [direction]
+              properties:
+                direction:
+                  type: integer
+                  enum: [-1, 0, 1]
+      responses:
+        "200":
+          description: Updated post tally
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
 components:
   parameters:
+    PostID:
+      name: postID
+      in: path
+      required: true
+      schema:
+        type: string
     CommunitySlug:
       name: slug
       in: path
@@ -674,3 +765,67 @@ components:
           format: int64
         url:
           type: string
+    Post:
+      type: object
+      required: [id, communityId, communitySlug, communityName, authorId, authorUsername, authorDisplayName, postType, title, body, score, upvotes, downvotes, viewerVote, commentCount, media, isPinned, isLocked, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        communityId: { type: string }
+        communitySlug: { type: string }
+        communityName: { type: string }
+        authorId: { type: string }
+        authorUsername: { type: string }
+        authorDisplayName: { type: string }
+        postType:
+          type: string
+          enum: [text, link, gallery]
+        title: { type: string }
+        body: { type: string }
+        linkUrl: { type: string }
+        ogTitle: { type: string }
+        ogDescription: { type: string }
+        ogImageUrl: { type: string }
+        flairId: { type: string }
+        flairLabel: { type: string }
+        flairColor: { type: string }
+        score: { type: integer }
+        upvotes: { type: integer }
+        downvotes: { type: integer }
+        viewerVote:
+          type: integer
+          enum: [-1, 0, 1]
+        commentCount: { type: integer }
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostMedia"
+        isPinned: { type: boolean }
+        isLocked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PostMedia:
+      type: object
+      required: [storageKey, url, contentType, position]
+      properties:
+        id: { type: string }
+        storageKey: { type: string }
+        url: { type: string }
+        contentType: { type: string }
+        position: { type: integer }
+    CreatePostRequest:
+      type: object
+      required: [communitySlug, postType, title]
+      properties:
+        communitySlug: { type: string }
+        postType:
+          type: string
+          enum: [text, link, gallery]
+        title: { type: string, minLength: 3, maxLength: 300 }
+        body: { type: string, maxLength: 40000 }
+        linkUrl: { type: string, format: uri }
+        flairId: { type: string }
+        media:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/PostMedia"

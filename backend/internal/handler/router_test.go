@@ -12,6 +12,7 @@ import (
 	"github.com/reddeaux/reddeaux/internal/models"
 	"github.com/reddeaux/reddeaux/internal/provider/cache"
 	"github.com/reddeaux/reddeaux/internal/provider/database"
+	"github.com/reddeaux/reddeaux/internal/provider/linkpreview"
 	"github.com/reddeaux/reddeaux/internal/provider/secret"
 	"github.com/reddeaux/reddeaux/internal/repository"
 	"github.com/reddeaux/reddeaux/internal/service"
@@ -133,6 +134,13 @@ func testRouter(t *testing.T) (http.Handler, repository.UserRepository, *service
 		service.NewStorage(settings, t.TempDir(), "/media"),
 		users,
 	)
+	postHandler := NewPosts(service.NewPosts(
+		repository.NewPosts(db),
+		service.NewCommunities(repository.NewCommunities(db), settings),
+		settings,
+		linkpreview.New(),
+		service.NewStorage(settings, t.TempDir(), "/media"),
+	))
 	router := NewRouter(
 		service.NewSystem("test", db, cacheProvider),
 		"test",
@@ -142,6 +150,7 @@ func testRouter(t *testing.T) (http.Handler, repository.UserRepository, *service
 		NewAuth(authService, externalAuth, sessions, settings, "http://localhost:3000", "test"),
 		NewAdmin(settings),
 		communityHandler,
+		postHandler,
 	)
 	return router, users, sessions, settings, func() {
 		_ = db.Close()

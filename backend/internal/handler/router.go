@@ -11,7 +11,7 @@ import (
 	"github.com/reddeaux/reddeaux/internal/service"
 )
 
-func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler) http.Handler {
+func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler, posts *PostHandler) http.Handler {
 	root := chi.NewRouter()
 	root.Use(middleware.RequestID)
 	root.Use(middleware.RealIP)
@@ -62,6 +62,10 @@ func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessio
 		api.With(RequireSession).Post("/communities/{slug}/flairs", communities.CreateFlair)
 		api.With(RequireSession).Put("/communities/{slug}/flair", communities.AssignUserFlair)
 		api.With(RequireSession).Post("/media", communities.Upload)
+		api.Get("/posts", posts.List)
+		api.With(RequireSession).Post("/posts", posts.Create)
+		api.Get("/posts/{postID}", posts.Get)
+		api.With(RequireSession).Post("/posts/{postID}/vote", posts.Vote)
 		api.Get("/@{username}", communities.UserAt)
 		api.Get("/{prefix}/{slug}", communities.Dynamic)
 	})
