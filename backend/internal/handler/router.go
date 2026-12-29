@@ -11,7 +11,7 @@ import (
 	"github.com/reddeaux/reddeaux/internal/service"
 )
 
-func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler, posts *PostHandler) http.Handler {
+func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler, posts *PostHandler, comments *CommentHandler, search *SearchHandler) http.Handler {
 	root := chi.NewRouter()
 	root.Use(middleware.RequestID)
 	root.Use(middleware.RealIP)
@@ -35,6 +35,7 @@ func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessio
 	root.Route("/api/v1", func(api chi.Router) {
 		api.Get("/system/status", systemHandler.Status)
 		api.Get("/routing", communities.Routing)
+		api.With(RateLimit(cacheProvider, "search", 120, time.Minute)).Get("/search", search.Search)
 		api.Route("/auth", func(authRoutes chi.Router) {
 			authRoutes.Get("/methods", auth.Methods)
 			authRoutes.With(RateLimit(cacheProvider, "login", 10, 15*time.Minute)).Post("/login", auth.Login)
@@ -66,6 +67,9 @@ func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessio
 		api.With(RequireSession).Post("/posts", posts.Create)
 		api.Get("/posts/{postID}", posts.Get)
 		api.With(RequireSession).Post("/posts/{postID}/vote", posts.Vote)
+		api.Get("/posts/{postID}/comments", comments.Tree)
+		api.With(RequireSession, RateLimit(cacheProvider, "comment", 30, time.Minute)).Post("/posts/{postID}/comments", comments.Create)
+		api.With(RequireSession).Post("/comments/{commentID}/vote", comments.Vote)
 		api.Get("/@{username}", communities.UserAt)
 		api.Get("/{prefix}/{slug}", communities.Dynamic)
 	})

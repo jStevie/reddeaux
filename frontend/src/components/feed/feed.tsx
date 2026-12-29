@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, Columns3, ExternalLink, Image, LayoutList, MessageSquare, Plus, Send } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, ExternalLink, Image, LayoutList, MessageSquare, Plus, Search, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -9,7 +9,7 @@ import Link from "next/link";
 
 import { AuthLinks } from "@/components/auth/auth-links";
 import { Button } from "@/components/ui/button";
-import { api, ApiError, type Community, type Post, type PostMedia, type RoutingConfig } from "@/lib/api";
+import { api, ApiError, type Community, type Post, type PostMedia, type RoutingConfig, type SearchResult } from "@/lib/api";
 
 type Sort = "hot" | "new" | "top" | "controversial";
 type View = "card" | "compact";
@@ -110,9 +110,54 @@ function Header({ routing }: { routing: RoutingConfig }) {
     <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-4 py-3">
       <Link href="/" className="text-xl font-black">reddeaux<span className="text-primary">.</span></Link>
       <span className="hidden rounded bg-muted px-2 py-1 text-xs text-slate-500 sm:block">/{routing.communityPrefix}/</span>
+      <SearchBox />
       <div className="ml-auto"><AuthLinks /></div>
     </div>
   </header>;
+}
+
+function SearchBox() {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      if (query.trim().length < 2) {
+        setResults([]);
+        return;
+      }
+      void api<{ results: SearchResult[] }>(`/api/v1/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
+        .then((response) => { setResults(response.results); setOpen(true); })
+        .catch(() => setResults([]));
+    }, 300);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [query]);
+
+  return <div className="relative mx-auto hidden w-full max-w-lg sm:block">
+    <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+    <input
+      className="w-full rounded-full bg-muted py-2 pl-10 pr-4 text-sm outline-none focus:ring-2 focus:ring-primary"
+      value={query}
+      onChange={(event) => setQuery(event.target.value)}
+      onFocus={() => setOpen(true)}
+      placeholder="Search communities, posts, and people"
+      aria-label="Global search"
+    />
+    {open && query.trim().length >= 2 ? <div className="absolute left-0 right-0 top-11 overflow-hidden rounded-xl border border-border bg-card shadow-xl">
+      {results.length ? results.map((result) => (
+        <Link className="block border-b border-border px-4 py-3 last:border-0 hover:bg-muted" href={result.url} onClick={() => setOpen(false)} key={`${result.type}-${result.id}`}>
+          <span className="mr-2 text-[10px] font-bold uppercase text-primary">{result.type}</span>
+          <span className="font-semibold">{result.title}</span>
+          <p className="mt-1 truncate text-xs text-slate-500">{result.subtitle}</p>
+        </Link>
+      )) : <p className="px-4 py-6 text-center text-sm text-slate-500">No results</p>}
+    </div> : null}
+  </div>;
 }
 
 function PostCard({ post, view, routing, onVote }: { post: Post; view: View; routing: RoutingConfig; onVote: (post: Post) => void }) {

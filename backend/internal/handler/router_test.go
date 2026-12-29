@@ -134,13 +134,16 @@ func testRouter(t *testing.T) (http.Handler, repository.UserRepository, *service
 		service.NewStorage(settings, t.TempDir(), "/media"),
 		users,
 	)
-	postHandler := NewPosts(service.NewPosts(
+	postService := service.NewPosts(
 		repository.NewPosts(db),
 		service.NewCommunities(repository.NewCommunities(db), settings),
 		settings,
 		linkpreview.New(),
 		service.NewStorage(settings, t.TempDir(), "/media"),
-	))
+	)
+	postHandler := NewPosts(postService)
+	commentHandler := NewComments(service.NewComments(repository.NewComments(db), postService))
+	searchHandler := NewSearch(service.NewSearch(repository.NewSearch(db), settings))
 	router := NewRouter(
 		service.NewSystem("test", db, cacheProvider),
 		"test",
@@ -151,6 +154,8 @@ func testRouter(t *testing.T) (http.Handler, repository.UserRepository, *service
 		NewAdmin(settings),
 		communityHandler,
 		postHandler,
+		commentHandler,
+		searchHandler,
 	)
 	return router, users, sessions, settings, func() {
 		_ = db.Close()

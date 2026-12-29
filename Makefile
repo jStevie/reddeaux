@@ -25,9 +25,13 @@ seed-admin:
 	$(COMPOSE) --profile sqlite run --rm -e ADMIN_EMAIL -e ADMIN_USERNAME -e ADMIN_DISPLAY_NAME -e ADMIN_PASSWORD --entrypoint /app/seed-admin api-sqlite
 
 smoke-sqlite:
+	$(COMPOSE) --profile sqlite up -d
+	$(COMPOSE) --profile sqlite run --rm -e ADMIN_EMAIL=admin@example.com -e ADMIN_USERNAME=platform_admin -e ADMIN_DISPLAY_NAME=Platform -e ADMIN_PASSWORD=correct-horse-battery --entrypoint /app/seed-admin api-sqlite
 	$(COMPOSE) --profile sqlite --profile smoke run --rm smoke
 
 smoke-full:
+	$(COMPOSE) --profile full up -d
+	$(COMPOSE) --profile full run --rm -e ADMIN_EMAIL=admin@example.com -e ADMIN_USERNAME=platform_admin -e ADMIN_DISPLAY_NAME=Platform -e ADMIN_PASSWORD=correct-horse-battery --entrypoint /app/seed-admin api-full
 	SMOKE_STORAGE_DRIVER=minio $(COMPOSE) --profile full --profile smoke run --rm smoke
 
 down:

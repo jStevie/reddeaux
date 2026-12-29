@@ -91,6 +91,29 @@ export type PostMedia = {
   position: number;
 };
 
+export type Comment = {
+  id: string;
+  postId: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  parentId?: string;
+  body: string;
+  score: number;
+  viewerVote: number;
+  depth: number;
+  isRemoved: boolean;
+  createdAt: string;
+  children: Comment[];
+};
+
+export type SearchResult = {
+  type: "community" | "post" | "user";
+  id: string;
+  title: string;
+  subtitle: string;
+  url: string;
+};
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);

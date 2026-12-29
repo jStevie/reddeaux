@@ -64,7 +64,9 @@ func (r *postRepository) Get(ctx context.Context, postID, viewerID string) (mode
 	if err != nil {
 		return models.Post{}, err
 	}
-	post.Media = media[post.ID]
+	if items, ok := media[post.ID]; ok {
+		post.Media = items
+	}
 	return post, nil
 }
 
@@ -106,7 +108,9 @@ func (r *postRepository) List(ctx context.Context, filter models.PostListFilter)
 		return nil, err
 	}
 	for index := range posts {
-		posts[index].Media = media[posts[index].ID]
+		if items, ok := media[posts[index].ID]; ok {
+			posts[index].Media = items
+		}
 	}
 	return posts, nil
 }
@@ -243,6 +247,7 @@ type scanner interface {
 
 func scanPostRow(row scanner) (models.Post, error) {
 	var post models.Post
+	post.Media = make([]models.PostMedia, 0)
 	err := row.Scan(
 		&post.ID, &post.CommunityID, &post.CommunitySlug, &post.CommunityName,
 		&post.AuthorID, &post.AuthorUsername, &post.AuthorDisplayName,

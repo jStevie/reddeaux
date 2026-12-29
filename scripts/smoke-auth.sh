@@ -64,6 +64,24 @@ curl -fsS -b "${cookie}" \
   -d '{"direction":1}' \
   "${api_url}/api/v1/posts/${post_id}/vote" | grep -q '"score":1'
 curl -fsS "${api_url}/api/v1/posts/${post_id}" | grep -q '"title":"Smoke post"'
+comment_json="$(curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"body":"First comment"}' \
+  "${api_url}/api/v1/posts/${post_id}/comments")"
+comment_id="$(printf '%s' "${comment_json}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
+curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d "{\"parentId\":\"${comment_id}\",\"body\":\"Nested reply\"}" \
+  "${api_url}/api/v1/posts/${post_id}/comments" >/dev/null
+curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"direction":1}' \
+  "${api_url}/api/v1/comments/${comment_id}/vote" | grep -q '"score":1'
+curl -fsS "${api_url}/api/v1/posts/${post_id}/comments" | grep -q '"body":"Nested reply"'
+curl -fsS "${api_url}/api/v1/search?q=smoke" | grep -q '"type":"community"'
 
 if [ "${SMOKE_STORAGE_DRIVER:-local}" = "minio" ]; then
   curl -fsS -b "${cookie}" -X PATCH \

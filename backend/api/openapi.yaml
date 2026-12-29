@@ -472,6 +472,96 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+  /api/v1/posts/{postID}/comments:
+    get:
+      operationId: getCommentTree
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      responses:
+        "200":
+          description: Nested comment tree
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comments]
+                properties:
+                  comments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Comment"
+    post:
+      operationId: createComment
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+      responses:
+        "201":
+          description: Created comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+  /api/v1/comments/{commentID}/vote:
+    post:
+      operationId: voteComment
+      security:
+        - cookieSession: []
+      parameters:
+        - name: commentID
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [direction]
+              properties:
+                direction:
+                  type: integer
+                  enum: [-1, 0, 1]
+      responses:
+        "200":
+          description: Updated comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+  /api/v1/search:
+    get:
+      operationId: globalSearch
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        "200":
+          description: Communities, posts, and users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SearchResult"
 components:
   parameters:
     PostID:
@@ -829,3 +919,48 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/PostMedia"
+    Comment:
+      type: object
+      required: [id, postId, authorId, authorUsername, authorDisplayName, body, score, upvotes, downvotes, viewerVote, depth, isRemoved, createdAt, updatedAt, children]
+      properties:
+        id: { type: string }
+        postId: { type: string }
+        authorId: { type: string }
+        authorUsername: { type: string }
+        authorDisplayName: { type: string }
+        parentId: { type: string }
+        body: { type: string }
+        score: { type: integer }
+        upvotes: { type: integer }
+        downvotes: { type: integer }
+        viewerVote: { type: integer, enum: [-1, 0, 1] }
+        depth: { type: integer }
+        isRemoved: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/Comment"
+    CreateCommentRequest:
+      type: object
+      required: [body]
+      properties:
+        parentId:
+          type: string
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+    SearchResult:
+      type: object
+      required: [type, id, title, subtitle, url]
+      properties:
+        type:
+          type: string
+          enum: [community, post, user]
+        id: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        url: { type: string }
+        communitySlug: { type: string }
