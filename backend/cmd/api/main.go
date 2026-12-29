@@ -14,6 +14,8 @@ import (
 	"github.com/reddeaux/reddeaux/internal/handler"
 	"github.com/reddeaux/reddeaux/internal/provider/cache"
 	"github.com/reddeaux/reddeaux/internal/provider/database"
+	"github.com/reddeaux/reddeaux/internal/provider/secret"
+	"github.com/reddeaux/reddeaux/internal/repository"
 	"github.com/reddeaux/reddeaux/internal/service"
 	"github.com/reddeaux/reddeaux/migrations"
 )
@@ -48,10 +50,23 @@ func main() {
 	}
 	defer cacheProvider.Close()
 
+	cipher, err := secret.New(cfg.EncryptionKey)
+	if err != nil {
+		logger.Error("initialize settings encryption", "error", err)
+		os.Exit(1)
+	}
+	settings := service.NewSettings(repository.NewSettings(db), cacheProvider, cipher)
+	users := repository.NewUsers(db)
+	sessions := service.NewSessions(cacheProvider, users)
+	authService := service.NewAuth(users, settings, sessions)
+	externalAuth := service.NewExternalAuth(authService, settings, sessions)
+	authHandler := handler.NewAuth(authService, externalAuth, sessions, settings, cfg.FrontendURL, cfg.Environment)
+	adminHandler := handler.NewAdmin(settings)
+
 	system := service.NewSystem(cfg.Environment, db, cacheProvider)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin),
+		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, sessions, cacheProvider, authHandler, adminHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

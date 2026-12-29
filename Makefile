@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f deploy/docker-compose.yml
 
-.PHONY: install dev-sqlite dev-full build test migrate smoke-sqlite smoke-full down
+.PHONY: install dev-sqlite dev-full build test migrate seed-admin smoke-sqlite smoke-full down
 
 install:
 	$(COMPOSE) --profile sqlite --profile full --profile test build
@@ -21,11 +21,14 @@ test:
 migrate:
 	$(COMPOSE) --profile test run --rm backend go run ./cmd/migrate up
 
+seed-admin:
+	$(COMPOSE) --profile sqlite run --rm -e ADMIN_EMAIL -e ADMIN_USERNAME -e ADMIN_DISPLAY_NAME -e ADMIN_PASSWORD --entrypoint /app/seed-admin api-sqlite
+
 smoke-sqlite:
-	$(COMPOSE) --profile sqlite --profile smoke run --rm smoke "curl --retry 30 --retry-delay 2 --retry-connrefused -fsS http://api:8080/healthz && curl -fsS http://api:8080/readyz && curl -fsS http://api:8080/api/v1/system/status"
+	$(COMPOSE) --profile sqlite --profile smoke run --rm smoke
 
 smoke-full:
-	$(COMPOSE) --profile full --profile smoke run --rm smoke "curl --retry 30 --retry-delay 2 --retry-connrefused -fsS http://api:8080/healthz && curl -fsS http://api:8080/readyz && curl -fsS http://api:8080/api/v1/system/status"
+	$(COMPOSE) --profile full --profile smoke run --rm smoke
 
 down:
 	$(COMPOSE) --profile sqlite --profile full --profile test --profile smoke down -v --remove-orphans

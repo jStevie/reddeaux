@@ -14,7 +14,9 @@ type Config struct {
 	ShutdownTime  time.Duration
 	Database      Database
 	Cache         Cache
+	EncryptionKey string
 	AllowedOrigin string
+	FrontendURL   string
 }
 
 type Database struct {
@@ -82,6 +84,8 @@ func Load() (Config, error) {
 		HTTPAddr:      value("HTTP_ADDR", ":8080"),
 		ShutdownTime:  shutdown,
 		AllowedOrigin: value("ALLOWED_ORIGIN", "http://localhost:3000"),
+		FrontendURL:   value("FRONTEND_URL", "http://localhost:3000"),
+		EncryptionKey: value("SETTINGS_ENCRYPTION_KEY", ""),
 		Database: Database{
 			Driver:       databaseDriver,
 			URL:          databaseURL,

@@ -44,6 +44,11 @@ spec:
                 secretKeyRef:
                   name: reddeaux-secrets
                   key: REDIS_PASSWORD
+            - name: SETTINGS_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: reddeaux-secrets
+                  key: SETTINGS_ENCRYPTION_KEY
           readinessProbe:
             httpGet:
               path: /readyz

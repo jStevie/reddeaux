@@ -44,3 +44,19 @@ func TestMemoryLockIsExclusiveAndReleases(t *testing.T) {
 	}
 	_ = unlock()
 }
+
+func TestMemoryIncrementIsAtomic(t *testing.T) {
+	provider, err := Open(config.Cache{Driver: "memory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for expected := int64(1); expected <= 3; expected++ {
+		value, err := provider.Increment(context.Background(), "counter", time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if value != expected {
+			t.Fatalf("Increment() = %d, want %d", value, expected)
+		}
+	}
+}

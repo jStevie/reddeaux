@@ -47,6 +47,18 @@ make smoke-full
 make down
 ```
 
+## First platform administrator
+
+Create the initial `platform_admin` after starting the SQLite profile:
+
+```sh
+ADMIN_EMAIL=admin@example.com \
+ADMIN_USERNAME=platform_admin \
+ADMIN_DISPLAY_NAME="Platform Admin" \
+ADMIN_PASSWORD='replace-with-a-long-unique-password' \
+make seed-admin
+```
+
 The API exposes `GET /healthz`, `GET /readyz`, and `GET /api/v1/system/status`.
 
 ## Kubernetes

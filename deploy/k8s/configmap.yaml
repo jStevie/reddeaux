@@ -12,5 +12,6 @@ data:
   DB_MAX_IDLE_CONNS: "5"
   DB_CONN_MAX_LIFETIME: 30m
   ALLOWED_ORIGIN: https://community.example.com
+  FRONTEND_URL: https://community.example.com
   REDIS_URL: redis://reddeaux-redis:6379/0
   API_INTERNAL_URL: http://reddeaux-backend:8080

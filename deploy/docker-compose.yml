@@ -11,6 +11,8 @@ x-api-common: &api-common
     DB_MAX_OPEN_CONNS: ${DB_MAX_OPEN_CONNS:-20}
     DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-5}
     ALLOWED_ORIGIN: http://localhost:3000
+    FRONTEND_URL: http://localhost:3000
+    SETTINGS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
   ports:
     - "127.0.0.1:${API_PORT:-8080}:8080"
   restart: on-failure
@@ -119,7 +121,9 @@ services:
   smoke:
     profiles: ["smoke"]
     image: curlimages/curl:8.12.1
-    entrypoint: ["sh", "-c"]
+    entrypoint: ["sh", "/scripts/smoke-auth.sh"]
+    volumes:
+      - ../scripts:/scripts:ro
 
 volumes:
   api-data:

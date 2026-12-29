@@ -42,7 +42,173 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SystemStatus"
+  /api/v1/auth/methods:
+    get:
+      operationId: getAuthMethods
+      responses:
+        "200":
+          description: Enabled authentication methods
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMethods"
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated session
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: New authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+  /api/v1/auth/me:
+    get:
+      operationId: getCurrentUser
+      security:
+        - cookieSession: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/logout:
+    delete:
+      operationId: logout
+      security:
+        - cookieSession: []
+      responses:
+        "204":
+          description: Session revoked
+  /api/v1/auth/ecosystem/token:
+    post:
+      operationId: ecosystemLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EcosystemLoginRequest"
+      responses:
+        "200":
+          description: Authenticated ecosystem identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+  /api/v1/auth/oidc/start:
+    get:
+      operationId: startOidc
+      responses:
+        "302":
+          description: Redirect to configured identity provider
+  /api/v1/auth/oidc/callback:
+    get:
+      operationId: completeOidc
+      responses:
+        "302":
+          description: Redirect to the frontend after session creation
+  /api/v1/auth/github/start:
+    get:
+      operationId: startGithub
+      responses:
+        "302":
+          description: Redirect to GitHub
+  /api/v1/auth/github/callback:
+    get:
+      operationId: completeGithub
+      responses:
+        "302":
+          description: Redirect to the frontend after session creation
+  /api/v1/admin/settings/:
+    get:
+      operationId: listSettings
+      security:
+        - cookieSession: []
+      responses:
+        "200":
+          description: Platform settings with configured secrets redacted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings]
+                properties:
+                  settings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Setting"
+        "403":
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateSettings
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [settings]
+              properties:
+                settings:
+                  type: array
+                  maxItems: 100
+                  items:
+                    $ref: "#/components/schemas/SettingUpdate"
+      responses:
+        "204":
+          description: Settings encrypted and cache invalidated
 components:
+  securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: reddeaux_session
+  responses:
+    Error:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: string
   schemas:
     HealthResponse:
       type: object
@@ -96,3 +262,105 @@ components:
         checkedAt:
           type: string
           format: date-time
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email, username, displayName, roles, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        displayName:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AuthResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+    AuthMethods:
+      type: object
+      required: [local, registration, oidc, github, ecosystem]
+      properties:
+        local:
+          type: boolean
+        registration:
+          type: boolean
+        oidc:
+          type: boolean
+        oidcProvider:
+          type: string
+        github:
+          type: boolean
+        ecosystem:
+          type: boolean
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    RegisterRequest:
+      allOf:
+        - $ref: "#/components/schemas/LoginRequest"
+        - type: object
+          required: [username, displayName]
+          properties:
+            username:
+              type: string
+              minLength: 3
+              maxLength: 24
+            displayName:
+              type: string
+              minLength: 1
+              maxLength: 80
+            password:
+              type: string
+              minLength: 12
+              maxLength: 128
+    EcosystemLoginRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    Setting:
+      type: object
+      required: [key, value, secret, updatedAt]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+        secret:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    SettingUpdate:
+      type: object
+      additionalProperties: false
+      required: [key, value]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
