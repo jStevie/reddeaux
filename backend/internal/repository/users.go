@@ -29,6 +29,7 @@ type UserRepository interface {
 	Create(context.Context, StoredUser) (models.User, error)
 	FindByEmail(context.Context, string) (StoredUser, error)
 	FindByID(context.Context, string) (models.User, error)
+	FindByUsername(context.Context, string) (StoredUser, error)
 	FindExternal(context.Context, ExternalIdentity) (models.User, error)
 	LinkExternal(context.Context, string, ExternalIdentity) error
 	AssignRole(context.Context, string, string) error
@@ -72,6 +73,10 @@ func (r *userRepository) FindByEmail(ctx context.Context, email string) (StoredU
 func (r *userRepository) FindByID(ctx context.Context, id string) (models.User, error) {
 	stored, err := r.scan(ctx, r.db.Rebind("SELECT id, email, username, display_name, COALESCE(password_hash, ''), created_at, updated_at FROM users WHERE id = ?"), id)
 	return stored.User, err
+}
+
+func (r *userRepository) FindByUsername(ctx context.Context, username string) (StoredUser, error) {
+	return r.scan(ctx, r.db.Rebind("SELECT id, email, username, display_name, COALESCE(password_hash, ''), created_at, updated_at FROM users WHERE username = ?"), strings.ToLower(username))
 }
 
 func (r *userRepository) scan(ctx context.Context, query string, args ...any) (StoredUser, error) {

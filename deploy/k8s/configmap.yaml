@@ -15,3 +15,5 @@ data:
   FRONTEND_URL: https://community.example.com
   REDIS_URL: redis://reddeaux-redis:6379/0
   API_INTERNAL_URL: http://reddeaux-backend:8080
+  STORAGE_LOCAL_ROOT: /data/media
+  MEDIA_BASE_URL: /media

@@ -128,6 +128,11 @@ func testRouter(t *testing.T) (http.Handler, repository.UserRepository, *service
 	sessions := service.NewSessions(cacheProvider, users)
 	authService := service.NewAuth(users, settings, sessions)
 	externalAuth := service.NewExternalAuth(authService, settings, sessions)
+	communityHandler := NewCommunity(
+		service.NewCommunities(repository.NewCommunities(db), settings),
+		service.NewStorage(settings, t.TempDir(), "/media"),
+		users,
+	)
 	router := NewRouter(
 		service.NewSystem("test", db, cacheProvider),
 		"test",
@@ -136,6 +141,7 @@ func testRouter(t *testing.T) (http.Handler, repository.UserRepository, *service
 		cacheProvider,
 		NewAuth(authService, externalAuth, sessions, settings, "http://localhost:3000", "test"),
 		NewAdmin(settings),
+		communityHandler,
 	)
 	return router, users, sessions, settings, func() {
 		_ = db.Close()

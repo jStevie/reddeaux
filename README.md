@@ -59,6 +59,12 @@ ADMIN_PASSWORD='replace-with-a-long-unique-password' \
 make seed-admin
 ```
 
+## Communities and media
+
+Community and user URL prefixes are live settings under `/admin/settings` (`r/` and `u/` by default). The catch-all Next.js route resolves the current prefixes without a rebuild, while the API enforces the same values.
+
+Media is validated from file bytes and stored through the selected `local`, `s3`, `r2`, or `minio` provider. The full profile can upload to MinIO after an administrator configures `storage.driver`, endpoint, bucket, and encrypted access keys.
+
 The API exposes `GET /healthz`, `GET /readyz`, and `GET /api/v1/system/status`.
 
 ## Kubernetes

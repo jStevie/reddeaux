@@ -24,6 +24,39 @@ export type Setting = {
   updatedAt: string;
 };
 
+export type RoutingConfig = {
+  communityPrefix: string;
+  userPrefix: string;
+};
+
+export type Community = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  visibility: "public" | "private";
+  memberCount: number;
+  joined: boolean;
+  role?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CommunityRule = {
+  id: string;
+  position: number;
+  title: string;
+  description: string;
+};
+
+export type Flair = {
+  id: string;
+  kind: "user" | "post";
+  label: string;
+  color: string;
+  position: number;
+};
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);

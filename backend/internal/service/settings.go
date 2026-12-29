@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -96,6 +97,22 @@ func (s *SettingsService) Update(ctx context.Context, updates []SettingUpdate) e
 		}
 		prepared = append(prepared, repository.Setting{Key: key, Value: value, IsSecret: secretSetting})
 	}
+	routeValues := map[string]string{}
+	for _, setting := range prepared {
+		routeValues[setting.Key] = setting.Value
+	}
+	for _, key := range []string{"routing.community_prefix", "routing.user_prefix"} {
+		if routeValues[key] == "" {
+			value, err := s.String(ctx, key)
+			if err != nil {
+				return err
+			}
+			routeValues[key] = value
+		}
+	}
+	if routeValues["routing.community_prefix"] == routeValues["routing.user_prefix"] {
+		return errors.New("routing prefixes must be different")
+	}
 	if len(prepared) == 0 {
 		return nil
 	}
@@ -163,6 +180,18 @@ var allowedSettings = map[string]bool{
 	"auth.ecosystem.introspection_url":   false,
 	"auth.ecosystem.introspection_token": true,
 	"auth.cookie.domain":                 false,
+	"routing.community_prefix":           false,
+	"routing.user_prefix":                false,
+	"feature.user_flairs":                false,
+	"feature.post_flairs":                false,
+	"storage.driver":                     false,
+	"storage.bucket":                     false,
+	"storage.region":                     false,
+	"storage.endpoint":                   false,
+	"storage.access_key":                 true,
+	"storage.secret_key":                 true,
+	"storage.max_upload_bytes":           false,
+	"storage.allowed_mime":               false,
 }
 
 func cacheKey(key string) string {
@@ -187,13 +216,40 @@ func validateSetting(key, value string) error {
 		"auth.oidc.redirect_url",
 		"auth.github.redirect_url",
 		"auth.ecosystem.jwks_url",
-		"auth.ecosystem.introspection_url":
+		"auth.ecosystem.introspection_url",
+		"storage.endpoint":
 		if value == "" {
 			return nil
 		}
 		parsed, err := url.ParseRequestURI(value)
 		if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
 			return fmt.Errorf("%s must be an absolute HTTP(S) URL", key)
+		}
+	case "routing.community_prefix", "routing.user_prefix":
+		if !prefixPattern.MatchString(value) {
+			return fmt.Errorf("%s must contain 1-16 lowercase letters, numbers, underscores, hyphens, or @", key)
+		}
+	case "feature.user_flairs", "feature.post_flairs":
+		if _, err := strconv.ParseBool(value); err != nil {
+			return fmt.Errorf("%s must be true or false", key)
+		}
+	case "storage.driver":
+		switch value {
+		case "local", "s3", "r2", "minio":
+		default:
+			return errors.New("storage.driver must be local, s3, r2, or minio")
+		}
+	case "storage.max_upload_bytes":
+		parsed, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || parsed < 1 || parsed > 100<<20 {
+			return errors.New("storage.max_upload_bytes must be between 1 and 104857600")
+		}
+	case "storage.allowed_mime":
+		for _, mediaType := range strings.Split(value, ",") {
+			mediaType = strings.TrimSpace(mediaType)
+			if !strings.Contains(mediaType, "/") || strings.ContainsAny(mediaType, " \t\r\n") {
+				return errors.New("storage.allowed_mime must be a comma-separated MIME type list")
+			}
 		}
 	case "auth.cookie.domain":
 		if strings.ContainsAny(value, "/: \t\r\n") {
@@ -202,3 +258,5 @@ func validateSetting(key, value string) error {
 	}
 	return nil
 }
+
+var prefixPattern = regexp.MustCompile(`^[a-z0-9_-]{1,16}$|^@$`)

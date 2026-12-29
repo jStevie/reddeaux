@@ -11,7 +11,7 @@ import (
 	"github.com/reddeaux/reddeaux/internal/service"
 )
 
-func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler) http.Handler {
+func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler) http.Handler {
 	root := chi.NewRouter()
 	root.Use(middleware.RequestID)
 	root.Use(middleware.RealIP)
@@ -31,8 +31,10 @@ func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessio
 	systemHandler := NewSystem(system, mode)
 	root.Get("/healthz", systemHandler.Health)
 	root.Get("/readyz", systemHandler.Ready)
+	root.Get("/media/*", communities.Media)
 	root.Route("/api/v1", func(api chi.Router) {
 		api.Get("/system/status", systemHandler.Status)
+		api.Get("/routing", communities.Routing)
 		api.Route("/auth", func(authRoutes chi.Router) {
 			authRoutes.Get("/methods", auth.Methods)
 			authRoutes.With(RateLimit(cacheProvider, "login", 10, 15*time.Minute)).Post("/login", auth.Login)
@@ -49,6 +51,19 @@ func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessio
 			settings.Get("/", admin.ListSettings)
 			settings.Patch("/", admin.UpdateSettings)
 		})
+		api.Get("/communities", communities.List)
+		api.With(RequireSession).Post("/communities", communities.Create)
+		api.Get("/communities/{slug}", communities.Get)
+		api.With(RequireSession).Post("/communities/{slug}/join", communities.Join)
+		api.With(RequireSession).Delete("/communities/{slug}/membership", communities.Leave)
+		api.Get("/communities/{slug}/rules", communities.Rules)
+		api.With(RequireSession).Put("/communities/{slug}/rules", communities.ReplaceRules)
+		api.Get("/communities/{slug}/flairs", communities.Flairs)
+		api.With(RequireSession).Post("/communities/{slug}/flairs", communities.CreateFlair)
+		api.With(RequireSession).Put("/communities/{slug}/flair", communities.AssignUserFlair)
+		api.With(RequireSession).Post("/media", communities.Upload)
+		api.Get("/@{username}", communities.UserAt)
+		api.Get("/{prefix}/{slug}", communities.Dynamic)
 	})
 	return root
 }

@@ -17,6 +17,8 @@ type Config struct {
 	EncryptionKey string
 	AllowedOrigin string
 	FrontendURL   string
+	StorageRoot   string
+	MediaBaseURL  string
 }
 
 type Database struct {
@@ -85,6 +87,8 @@ func Load() (Config, error) {
 		ShutdownTime:  shutdown,
 		AllowedOrigin: value("ALLOWED_ORIGIN", "http://localhost:3000"),
 		FrontendURL:   value("FRONTEND_URL", "http://localhost:3000"),
+		StorageRoot:   value("STORAGE_LOCAL_ROOT", "data/media"),
+		MediaBaseURL:  value("MEDIA_BASE_URL", "/media"),
 		EncryptionKey: value("SETTINGS_ENCRYPTION_KEY", ""),
 		Database: Database{
 			Driver:       databaseDriver,

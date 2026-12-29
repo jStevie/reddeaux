@@ -28,7 +28,7 @@ smoke-sqlite:
 	$(COMPOSE) --profile sqlite --profile smoke run --rm smoke
 
 smoke-full:
-	$(COMPOSE) --profile full --profile smoke run --rm smoke
+	SMOKE_STORAGE_DRIVER=minio $(COMPOSE) --profile full --profile smoke run --rm smoke
 
 down:
 	$(COMPOSE) --profile sqlite --profile full --profile test --profile smoke down -v --remove-orphans

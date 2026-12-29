@@ -192,7 +192,210 @@ paths:
       responses:
         "204":
           description: Settings encrypted and cache invalidated
+  /api/v1/routing:
+    get:
+      operationId: getRouting
+      responses:
+        "200":
+          description: Active community and user URL prefixes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoutingConfig"
+  /api/v1/communities:
+    get:
+      operationId: listCommunities
+      responses:
+        "200":
+          description: Public communities
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [communities]
+                properties:
+                  communities:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Community"
+    post:
+      operationId: createCommunity
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommunityRequest"
+      responses:
+        "201":
+          description: Community created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Community"
+  /api/v1/communities/{slug}:
+    get:
+      operationId: getCommunity
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Community
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Community"
+  /api/v1/communities/{slug}/join:
+    post:
+      operationId: joinCommunity
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Updated community membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Community"
+  /api/v1/communities/{slug}/membership:
+    delete:
+      operationId: leaveCommunity
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Updated community membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Community"
+  /api/v1/communities/{slug}/rules:
+    get:
+      operationId: getCommunityRules
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Ordered community rules
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rules]
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CommunityRule"
+    put:
+      operationId: replaceCommunityRules
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rules]
+              properties:
+                rules:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/RuleRequest"
+      responses:
+        "204":
+          description: Rules replaced
+  /api/v1/communities/{slug}/flairs:
+    get:
+      operationId: getCommunityFlairs
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: User and post flairs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [flairs]
+                properties:
+                  flairs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Flair"
+    post:
+      operationId: createCommunityFlair
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFlairRequest"
+      responses:
+        "201":
+          description: Flair created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flair"
+  /api/v1/media:
+    post:
+      operationId: uploadMedia
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Stored media object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredObject"
+  /api/v1/{prefix}/{slug}:
+    get:
+      operationId: resolveDynamicPrefix
+      parameters:
+        - name: prefix
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Community or public user profile
 components:
+  parameters:
+    CommunitySlug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-z0-9_]{3,24}$"
   securitySchemes:
     cookieSession:
       type: apiKey
@@ -363,4 +566,111 @@ components:
         key:
           type: string
         value:
+          type: string
+    RoutingConfig:
+      type: object
+      required: [communityPrefix, userPrefix]
+      properties:
+        communityPrefix:
+          type: string
+        userPrefix:
+          type: string
+    Community:
+      type: object
+      required: [id, slug, name, description, visibility, memberCount, joined, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        visibility:
+          type: string
+          enum: [public, private]
+        memberCount:
+          type: integer
+        joined:
+          type: boolean
+        role:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateCommunityRequest:
+      type: object
+      additionalProperties: false
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9_]{3,24}$"
+        name:
+          type: string
+        description:
+          type: string
+        visibility:
+          type: string
+          enum: [public, private]
+        rules:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/RuleRequest"
+    RuleRequest:
+      type: object
+      required: [title, description]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+    CommunityRule:
+      allOf:
+        - $ref: "#/components/schemas/RuleRequest"
+        - type: object
+          required: [id, position]
+          properties:
+            id:
+              type: string
+            position:
+              type: integer
+    CreateFlairRequest:
+      type: object
+      required: [kind, label]
+      properties:
+        kind:
+          type: string
+          enum: [user, post]
+        label:
+          type: string
+        color:
+          type: string
+        position:
+          type: integer
+    Flair:
+      allOf:
+        - $ref: "#/components/schemas/CreateFlairRequest"
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+    StoredObject:
+      type: object
+      required: [key, contentType, size, url]
+      properties:
+        key:
+          type: string
+        contentType:
+          type: string
+        size:
+          type: integer
+          format: int64
+        url:
           type: string

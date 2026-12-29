@@ -79,6 +79,13 @@ spec:
             capabilities:
               drop: ["ALL"]
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: media
+              mountPath: /data
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: reddeaux-media
 ---
 apiVersion: v1
 kind: Service
@@ -92,6 +99,17 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reddeaux-media
+  namespace: reddeaux
+spec:
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests:
+      storage: 20Gi
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler

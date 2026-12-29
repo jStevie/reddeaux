@@ -13,6 +13,8 @@ x-api-common: &api-common
     ALLOWED_ORIGIN: http://localhost:3000
     FRONTEND_URL: http://localhost:3000
     SETTINGS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    STORAGE_LOCAL_ROOT: /data/media
+    MEDIA_BASE_URL: /media
   ports:
     - "127.0.0.1:${API_PORT:-8080}:8080"
   restart: on-failure
@@ -124,6 +126,8 @@ services:
     entrypoint: ["sh", "/scripts/smoke-auth.sh"]
     volumes:
       - ../scripts:/scripts:ro
+    environment:
+      SMOKE_STORAGE_DRIVER: ${SMOKE_STORAGE_DRIVER:-local}
 
 volumes:
   api-data:

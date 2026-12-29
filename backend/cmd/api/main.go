@@ -62,11 +62,14 @@ func main() {
 	externalAuth := service.NewExternalAuth(authService, settings, sessions)
 	authHandler := handler.NewAuth(authService, externalAuth, sessions, settings, cfg.FrontendURL, cfg.Environment)
 	adminHandler := handler.NewAdmin(settings)
+	communities := service.NewCommunities(repository.NewCommunities(db), settings)
+	storage := service.NewStorage(settings, cfg.StorageRoot, cfg.MediaBaseURL)
+	communityHandler := handler.NewCommunity(communities, storage, users)
 
 	system := service.NewSystem(cfg.Environment, db, cacheProvider)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, sessions, cacheProvider, authHandler, adminHandler),
+		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, sessions, cacheProvider, authHandler, adminHandler, communityHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

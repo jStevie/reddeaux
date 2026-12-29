@@ -30,15 +30,15 @@
 
 - ✅ **Milestone 1:** Monorepo, OpenAPI health API, dual DB/cache providers, distributed locks, migrations, Docker/K8s topology, and both profile smoke tests verified (`7549cab`).
 - ✅ **Milestone 2:** Local/OIDC/GitHub/ecosystem auth, PKCE/state/nonce cookies, Redis sessions, RBAC, encrypted admin settings, seed-admin, and login/admin UI verified (`HEAD`).
-- ⏳ Milestone 3: Dynamic prefixes, communities, flairs, and local/S3/R2/MinIO storage.
+- ✅ **Milestone 3:** Dynamic prefixes, communities/rules/membership/flairs, validated media uploads, and local/S3/R2/MinIO providers verified (`HEAD`).
 - ⏳ Milestone 4: Posts, rankings, and the three-column feed.
 - ⏳ Milestone 5: Nested comments, optimistic voting, and global search.
 - ⏳ Milestone 6: Moderation, reports, inbox, and configurable chat/DM.
 - ⏳ Milestone 7: Hardening, replica lock/load checks, seed CLI, and final polish.
 
-## Active checkpoint: Milestone 3
+## Active checkpoint: Milestone 4
 
-Status: not started. Begin with portable community/membership/flair migrations, prefix settings, and a storage-provider interface before wiring frontend routes.
+Status: not started. Begin with portable post/vote schemas, race-safe tallies, ranking algorithms, and the Reddit-style three-column feed.
 
 ### Tried & rejected
 
@@ -67,7 +67,7 @@ $env:Path += ";$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
 
 ## Handoff
 
-- Exact next task: implement Milestone 3 schema/provider contracts, then run the complete Docker gauntlet.
+- Exact next task: implement Milestone 4 post types, ranking, voting, and feed UI without weakening the Docker gauntlet.
 - Secrets: copy `deploy/k8s/secret.example.yaml`, replace every `CHANGE_ME`, and keep the real file untracked.
 - SQLite/memory are single-node choices only; production uses Postgres and password-protected Redis.
 - Known limitation: MinIO is present for the full local topology; the application storage provider arrives in Milestone 3.
