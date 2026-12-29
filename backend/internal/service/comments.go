@@ -13,10 +13,11 @@ import (
 type CommentService struct {
 	comments repository.CommentRepository
 	posts    *PostService
+	inbox    *InboxService
 }
 
-func NewComments(comments repository.CommentRepository, posts *PostService) *CommentService {
-	return &CommentService{comments: comments, posts: posts}
+func NewComments(comments repository.CommentRepository, posts *PostService, inbox *InboxService) *CommentService {
+	return &CommentService{comments: comments, posts: posts, inbox: inbox}
 }
 
 func (s *CommentService) Create(ctx context.Context, postID string, user models.User, request models.CreateCommentRequest) (models.Comment, error) {
@@ -43,7 +44,28 @@ func (s *CommentService) Create(ctx context.Context, postID string, user models.
 	if err := s.comments.Create(ctx, comment); err != nil {
 		return models.Comment{}, err
 	}
-	return s.comments.ByID(ctx, id, user.ID)
+	created, err := s.comments.ByID(ctx, id, user.ID)
+	if err != nil {
+		return models.Comment{}, err
+	}
+	s.notifyReply(ctx, post, created, user)
+	return created, nil
+}
+
+// notifyReply is best-effort: a failed notification must not fail a stored comment.
+func (s *CommentService) notifyReply(ctx context.Context, post models.Post, comment models.Comment, author models.User) {
+	recipient, title := post.AuthorID, "@"+author.Username+" commented on your post"
+	if comment.ParentID != "" {
+		parent, err := s.comments.ByID(ctx, comment.ParentID, author.ID)
+		if err != nil {
+			return
+		}
+		recipient, title = parent.AuthorID, "@"+author.Username+" replied to your comment"
+	}
+	if recipient == author.ID {
+		return
+	}
+	_ = s.inbox.Notify(ctx, recipient, "reply", title, comment.Body, "/posts/"+post.ID)
 }
 
 func (s *CommentService) Tree(ctx context.Context, postID string, user models.User) ([]models.Comment, error) {

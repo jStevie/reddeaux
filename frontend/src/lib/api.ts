@@ -114,6 +114,58 @@ export type SearchResult = {
   url: string;
 };
 
+export type Report = {
+  id: string;
+  targetType: "post" | "comment";
+  targetId: string;
+  postId: string;
+  targetExcerpt: string;
+  reporterUsername: string;
+  reason: string;
+  details: string;
+  status: "open" | "actioned" | "dismissed";
+  resolution: string;
+  createdAt: string;
+};
+
+export type ModAction = {
+  id: string;
+  moderatorUsername: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  note: string;
+  createdAt: string;
+};
+
+export type Notification = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string;
+  isRead: boolean;
+  createdAt: string;
+};
+
+export type Conversation = {
+  peerId: string;
+  peerUsername: string;
+  peerDisplayName: string;
+  lastMessage: string;
+  lastAt: string;
+  unread: number;
+};
+
+export type DirectMessage = {
+  id: string;
+  senderId: string;
+  senderUsername: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
+};
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);

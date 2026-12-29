@@ -116,6 +116,7 @@ export function CommunityPage({ community: initial }: { community: Community }) 
               </button>
             ) : <span className="rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ backgroundColor: flair.color }} key={flair.id}>{flair.label}</span>
           ))}</div></Card> : null}
+          {community.role === "moderator" ? <Button asChild variant="outline" size="sm" className="w-full"><Link href={`/mod/${community.slug}`}>Moderation queue</Link></Button> : null}
           {community.role === "moderator" ? <Card title="Create flair">
             <form className="space-y-3" onSubmit={createFlair}>
               <input className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" placeholder="Flair label" value={flairLabel} onChange={(event) => setFlairLabel(event.target.value)} required />

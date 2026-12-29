@@ -195,6 +195,9 @@ var allowedSettings = map[string]bool{
 	"feature.media_galleries":            false,
 	"feature.polls":                      false,
 	"feed.page_size":                     false,
+	"feature.chat":                       false,
+	"chat.dm_policy":                     false,
+	"chat.max_message_length":            false,
 }
 
 func cacheKey(key string) string {
@@ -232,7 +235,7 @@ func validateSetting(key, value string) error {
 		if !prefixPattern.MatchString(value) {
 			return fmt.Errorf("%s must contain 1-16 lowercase letters, numbers, underscores, hyphens, or @", key)
 		}
-	case "feature.user_flairs", "feature.post_flairs", "feature.media_galleries", "feature.polls":
+	case "feature.user_flairs", "feature.post_flairs", "feature.media_galleries", "feature.polls", "feature.chat":
 		if _, err := strconv.ParseBool(value); err != nil {
 			return fmt.Errorf("%s must be true or false", key)
 		}
@@ -258,6 +261,15 @@ func validateSetting(key, value string) error {
 		parsed, err := strconv.Atoi(value)
 		if err != nil || parsed < 5 || parsed > 100 {
 			return errors.New("feed.page_size must be between 5 and 100")
+		}
+	case "chat.dm_policy":
+		if value != "everyone" && value != "shared_community" {
+			return errors.New("chat.dm_policy must be everyone or shared_community")
+		}
+	case "chat.max_message_length":
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 10000 {
+			return errors.New("chat.max_message_length must be between 1 and 10000")
 		}
 	case "auth.cookie.domain":
 		if strings.ContainsAny(value, "/: \t\r\n") {

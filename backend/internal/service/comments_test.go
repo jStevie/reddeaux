@@ -32,7 +32,7 @@ func TestRecursiveCommentsAndVoting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comments := NewComments(repository.NewComments(db), posts)
+	comments := NewComments(repository.NewComments(db), posts, NewInbox(repository.NewInbox(db), users, settings))
 	parent, err := comments.Create(ctx, post.ID, owner, models.CreateCommentRequest{Body: "root"})
 	if err != nil {
 		t.Fatal(err)

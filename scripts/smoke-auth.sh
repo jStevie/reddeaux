@@ -107,3 +107,72 @@ curl -fsS -b "${cookie}" \
   -H "Content-Type: application/json" \
   -d "{\"communitySlug\":\"smoke_space\",\"postType\":\"gallery\",\"title\":\"Smoke gallery\",\"media\":[{\"storageKey\":\"${media_key}\",\"url\":\"/ignored\",\"contentType\":\"image/png\",\"position\":0}]}" \
   "${api_url}/api/v1/posts" >/dev/null
+
+# Milestone 6: reports, moderation, inbox, and direct messages with a second user.
+reporter_cookie="/tmp/reddeaux-reporter-cookie"
+set_registration() {
+  curl -fsS -b "${cookie}" -X PATCH \
+    -H "Origin: http://localhost:3000" \
+    -H "Content-Type: application/json" \
+    -d "{\"settings\":[{\"key\":\"auth.public_registration\",\"value\":\"$1\"}]}" \
+    "${api_url}/api/v1/admin/settings/" >/dev/null
+}
+set_registration true
+curl -fsS -c "${reporter_cookie}" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"reporter@example.com","username":"reporter_one","displayName":"Reporter","password":"correct-horse-battery"}' \
+  "${api_url}/api/v1/auth/register" >/dev/null
+set_registration false
+
+curl -fsS -b "${reporter_cookie}" -X POST -H "Origin: http://localhost:3000" \
+  "${api_url}/api/v1/communities/smoke_space/join" >/dev/null
+curl -fsS -b "${reporter_cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"spam","details":"smoke report"}' \
+  "${api_url}/api/v1/posts/${post_id}/report" >/dev/null
+duplicate_status="$(curl -sS -o /dev/null -w '%{http_code}' -b "${reporter_cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"spam"}' \
+  "${api_url}/api/v1/posts/${post_id}/report")"
+test "${duplicate_status}" = "409"
+queue_status="$(curl -sS -o /dev/null -w '%{http_code}' -b "${reporter_cookie}" "${api_url}/api/v1/communities/smoke_space/reports")"
+test "${queue_status}" = "403"
+
+report_id="$(curl -fsS -b "${cookie}" "${api_url}/api/v1/communities/smoke_space/reports" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
+test -n "${report_id}"
+curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"dismiss","note":"smoke"}' \
+  "${api_url}/api/v1/communities/smoke_space/reports/${report_id}/resolve" >/dev/null
+curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{}' \
+  "${api_url}/api/v1/moderation/posts/${post_id}/lock" >/dev/null
+locked_status="$(curl -sS -o /dev/null -w '%{http_code}' -b "${reporter_cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"body":"blocked"}' \
+  "${api_url}/api/v1/posts/${post_id}/comments")"
+test "${locked_status}" = "403"
+curl -fsS -b "${cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{}' \
+  "${api_url}/api/v1/moderation/posts/${post_id}/remove" >/dev/null
+removed_status="$(curl -sS -o /dev/null -w '%{http_code}' "${api_url}/api/v1/posts/${post_id}")"
+test "${removed_status}" = "404"
+curl -fsS -b "${cookie}" "${api_url}/api/v1/communities/smoke_space/modlog" | grep -q '"action":"remove"'
+
+curl -fsS -b "${reporter_cookie}" \
+  -H "Origin: http://localhost:3000" \
+  -H "Content-Type: application/json" \
+  -d '{"recipient":"platform_admin","body":"hello from the smoke test"}' \
+  "${api_url}/api/v1/messages/" >/dev/null
+curl -fsS -b "${cookie}" "${api_url}/api/v1/inbox/unread-count" | grep -q '"messages":1'
+curl -fsS -b "${cookie}" "${api_url}/api/v1/messages/" | grep -q '"peerUsername":"reporter_one"'
+curl -fsS -b "${cookie}" "${api_url}/api/v1/messages/reporter_one" | grep -q 'hello from the smoke test'
+curl -fsS -b "${cookie}" "${api_url}/api/v1/inbox/unread-count" | grep -q '"messages":0'

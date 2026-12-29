@@ -562,6 +562,269 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/SearchResult"
+  /api/v1/posts/{postID}/report:
+    post:
+      operationId: reportPost
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportRequest"
+      responses:
+        "201": { description: Report queued for community moderators }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/comments/{commentID}/report:
+    post:
+      operationId: reportComment
+      security:
+        - cookieSession: []
+      parameters:
+        - name: commentID
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportRequest"
+      responses:
+        "201": { description: Report queued for community moderators }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/moderation/posts/{postID}/{action}:
+    post:
+      operationId: moderatePost
+      description: Moderator-only. Action is remove, restore, lock, or unlock.
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [remove, restore, lock, unlock] }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: Action applied and logged }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/moderation/comments/{commentID}/{action}:
+    post:
+      operationId: moderateComment
+      description: Moderator-only. Action is remove or restore.
+      security:
+        - cookieSession: []
+      parameters:
+        - name: commentID
+          in: path
+          required: true
+          schema: { type: string }
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [remove, restore] }
+      responses:
+        "200": { description: Action applied and logged }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/communities/{slug}/reports:
+    get:
+      operationId: listReports
+      description: Moderator-only report queue, oldest first.
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, actioned, dismissed], default: open }
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reports]
+                properties:
+                  reports:
+                    type: array
+                    items: { $ref: "#/components/schemas/Report" }
+  /api/v1/communities/{slug}/reports/{reportID}/resolve:
+    post:
+      operationId: resolveReport
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+        - name: reportID
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [dismiss, remove] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: Report resolved }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/communities/{slug}/modlog:
+    get:
+      operationId: listModLog
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Most recent moderator actions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [actions]
+                properties:
+                  actions:
+                    type: array
+                    items: { $ref: "#/components/schemas/ModAction" }
+  /api/v1/inbox/:
+    get:
+      operationId: listNotifications
+      security:
+        - cookieSession: []
+      parameters:
+        - name: unread
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Notifications, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications]
+                properties:
+                  notifications:
+                    type: array
+                    items: { $ref: "#/components/schemas/Notification" }
+  /api/v1/inbox/unread-count:
+    get:
+      operationId: unreadCount
+      security:
+        - cookieSession: []
+      responses:
+        "200":
+          description: Unread notification and direct message counts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications, messages]
+                properties:
+                  notifications: { type: integer }
+                  messages: { type: integer }
+  /api/v1/inbox/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      security:
+        - cookieSession: []
+      responses:
+        "200": { description: All notifications marked read }
+  /api/v1/inbox/{notificationID}/read:
+    post:
+      operationId: markNotificationRead
+      security:
+        - cookieSession: []
+      parameters:
+        - name: notificationID
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Notification marked read }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/messages/:
+    get:
+      operationId: listConversations
+      description: Requires feature.chat. One entry per peer with the latest message.
+      security:
+        - cookieSession: []
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversations]
+                properties:
+                  conversations:
+                    type: array
+                    items: { $ref: "#/components/schemas/Conversation" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: sendDirectMessage
+      description: Subject to feature.chat, chat.dm_policy, and chat.max_message_length.
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipient, body]
+              properties:
+                recipient: { type: string }
+                body: { type: string, minLength: 1 }
+      responses:
+        "201":
+          description: Sent message
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DirectMessage" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/messages/{username}:
+    get:
+      operationId: getConversation
+      description: Returns the thread and marks incoming messages read.
+      security:
+        - cookieSession: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Messages oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items: { $ref: "#/components/schemas/DirectMessage" }
+        "404": { $ref: "#/components/responses/Error" }
 components:
   parameters:
     PostID:
@@ -964,3 +1227,68 @@ components:
         subtitle: { type: string }
         url: { type: string }
         communitySlug: { type: string }
+    CreateReportRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 100 }
+        details: { type: string, maxLength: 1000 }
+    Report:
+      type: object
+      required: [id, targetType, targetId, postId, targetExcerpt, reporterUsername, reason, status, createdAt]
+      properties:
+        id: { type: string }
+        communityId: { type: string }
+        reporterUsername: { type: string }
+        targetType: { type: string, enum: [post, comment] }
+        targetId: { type: string }
+        postId: { type: string }
+        targetExcerpt: { type: string }
+        reason: { type: string }
+        details: { type: string }
+        status: { type: string, enum: [open, actioned, dismissed] }
+        resolution: { type: string }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time }
+    ModAction:
+      type: object
+      required: [id, moderatorUsername, action, targetType, targetId, createdAt]
+      properties:
+        id: { type: string }
+        moderatorUsername: { type: string }
+        action: { type: string }
+        targetType: { type: string }
+        targetId: { type: string }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      required: [id, kind, title, body, link, isRead, createdAt]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [reply, moderation] }
+        title: { type: string }
+        body: { type: string }
+        link: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Conversation:
+      type: object
+      required: [peerId, peerUsername, peerDisplayName, lastMessage, lastAt, unread]
+      properties:
+        peerId: { type: string }
+        peerUsername: { type: string }
+        peerDisplayName: { type: string }
+        lastMessage: { type: string }
+        lastAt: { type: string, format: date-time }
+        unread: { type: integer }
+    DirectMessage:
+      type: object
+      required: [id, senderId, senderUsername, body, isRead, createdAt]
+      properties:
+        id: { type: string }
+        senderId: { type: string }
+        senderUsername: { type: string }
+        body: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }

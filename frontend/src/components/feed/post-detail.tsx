@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, MessageSquare, Reply, Send } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, Flag, Lock, MessageSquare, Reply, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeSanitize from "rehype-sanitize";
@@ -9,7 +10,7 @@ import remarkGfm from "remark-gfm";
 
 import { AuthLinks } from "@/components/auth/auth-links";
 import { Button } from "@/components/ui/button";
-import { api, type Comment, type Post } from "@/lib/api";
+import { api, type Comment, type Community, type Post, type User } from "@/lib/api";
 
 export function PostDetail({ postID }: { postID: string }) {
   const [post, setPost] = useState<Post | null>(null);
@@ -17,6 +18,8 @@ export function PostDetail({ postID }: { postID: string }) {
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState("");
   const [pending, setPending] = useState(false);
+  const [canModerate, setCanModerate] = useState(false);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     try {
@@ -26,6 +29,11 @@ export function PostDetail({ postID }: { postID: string }) {
       ]);
       setPost(loadedPost);
       setComments(loadedComments.comments);
+      const [community, me] = await Promise.all([
+        api<Community>(`/api/v1/communities/${loadedPost.communitySlug}`).catch(() => null),
+        api<{ user: User }>("/api/v1/auth/me").catch(() => null),
+      ]);
+      setCanModerate(community?.role === "moderator" || Boolean(me?.user.roles.includes("platform_admin")));
       setError(null);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Post not found");
@@ -50,6 +58,19 @@ export function PostDetail({ postID }: { postID: string }) {
       setError(requestError instanceof Error ? requestError.message : "Comment failed");
     } finally {
       setPending(false);
+    }
+  }
+
+  async function moderatePost(action: "remove" | "lock" | "unlock") {
+    try {
+      await api(`/api/v1/moderation/posts/${postID}/${action}`, { method: "POST", body: JSON.stringify({}) });
+      if (action === "remove") {
+        router.push("/");
+        return;
+      }
+      await load();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Moderation action failed");
     }
   }
 
@@ -85,6 +106,14 @@ export function PostDetail({ postID }: { postID: string }) {
                 <img className="w-full rounded-lg object-cover" src={media.url} alt="" key={media.id ?? media.storageKey} />
               ))}</div> : null}
               {post.body ? <Markdown body={post.body} /> : null}
+              <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-4 text-sm text-slate-500">
+                <ReportButton path={`/api/v1/posts/${postID}/report`} />
+                {canModerate ? <>
+                  <button className="flex items-center gap-1 hover:text-foreground" onClick={() => void moderatePost(post.isLocked ? "unlock" : "lock")}><Lock className="h-4 w-4" />{post.isLocked ? "Unlock" : "Lock"}</button>
+                  <button className="flex items-center gap-1 hover:text-red-600" onClick={() => void moderatePost("remove")}><Trash2 className="h-4 w-4" />Remove</button>
+                  <Link className="ml-auto hover:underline" href={`/mod/${post.communitySlug}`}>Mod queue</Link>
+                </> : null}
+              </div>
             </article>
 
             <section className="mt-5 rounded-xl border border-border bg-card p-5">
@@ -97,7 +126,7 @@ export function PostDetail({ postID }: { postID: string }) {
             <section className="mt-6">
               <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><MessageSquare className="h-5 w-5" />{post.commentCount} comments</h2>
               <div className="space-y-3">
-                {comments.map((comment) => <CommentNode comment={comment} postID={postID} onChanged={replaceComment} onAdded={() => void load()} key={comment.id} />)}
+                {comments.map((comment) => <CommentNode comment={comment} postID={postID} canModerate={canModerate} onChanged={replaceComment} onAdded={() => void load()} key={comment.id} />)}
                 {!comments.length ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-slate-500">No comments yet.</p> : null}
               </div>
             </section>
@@ -108,7 +137,7 @@ export function PostDetail({ postID }: { postID: string }) {
   );
 }
 
-function CommentNode({ comment, postID, onChanged, onAdded }: { comment: Comment; postID: string; onChanged: (comment: Comment) => void; onAdded: () => void }) {
+function CommentNode({ comment, postID, canModerate, onChanged, onAdded }: { comment: Comment; postID: string; canModerate: boolean; onChanged: (comment: Comment) => void; onAdded: () => void }) {
   const [collapsed, setCollapsed] = useState(false);
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState("");
@@ -123,6 +152,15 @@ function CommentNode({ comment, postID, onChanged, onAdded }: { comment: Comment
       }));
     } catch {
       onChanged(comment);
+    }
+  }
+
+  async function removeComment() {
+    try {
+      await api(`/api/v1/moderation/comments/${comment.id}/remove`, { method: "POST", body: JSON.stringify({}) });
+      onAdded();
+    } catch {
+      return;
     }
   }
 
@@ -157,17 +195,48 @@ function CommentNode({ comment, postID, onChanged, onAdded }: { comment: Comment
           <span className="font-bold">{comment.score}</span>
           <button className={comment.viewerVote === -1 ? "text-blue-600" : ""} onClick={() => void vote(-1)}><ArrowDown className="h-4 w-4" /></button>
           <button className="flex items-center gap-1" onClick={() => setReplying((value) => !value)}><Reply className="h-3.5 w-3.5" />Reply</button>
+          <ReportButton path={`/api/v1/comments/${comment.id}/report`} />
+          {canModerate && !comment.isRemoved ? <button className="flex items-center gap-1 hover:text-red-600" onClick={() => void removeComment()}><Trash2 className="h-3.5 w-3.5" />Remove</button> : null}
         </div>
         {replying ? <form className="mt-3" onSubmit={submitReply}>
           <textarea className="w-full rounded-lg border border-border bg-background p-3 text-sm" rows={3} value={reply} onChange={(event) => setReply(event.target.value)} maxLength={10000} required />
           <Button className="mt-2" size="sm">Reply</Button>
         </form> : null}
         {comment.children.length ? <div className="mt-4 space-y-3 pl-3 sm:pl-6">
-          {comment.children.map((child) => <CommentNode comment={child} postID={postID} onChanged={onChanged} onAdded={onAdded} key={child.id} />)}
+          {comment.children.map((child) => <CommentNode comment={child} postID={postID} canModerate={canModerate} onChanged={onChanged} onAdded={onAdded} key={child.id} />)}
         </div> : null}
       </> : null}
     </article>
   );
+}
+
+function ReportButton({ path }: { path: string }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await api(path, { method: "POST", body: JSON.stringify({ reason, details: "" }) });
+      setStatus("Reported");
+      setOpen(false);
+    } catch (requestError) {
+      setStatus(requestError instanceof Error ? requestError.message : "Report failed");
+    }
+  }
+
+  if (status === "Reported") {
+    return <span className="text-xs text-slate-500">Reported</span>;
+  }
+  return <span className="inline-flex items-center gap-2">
+    <button className="flex items-center gap-1 hover:text-foreground" onClick={() => setOpen((value) => !value)}><Flag className="h-3.5 w-3.5" />Report</button>
+    {open ? <form className="flex items-center gap-2" onSubmit={submit}>
+      <input className="rounded-md border border-border bg-background px-2 py-1 text-xs" placeholder="Reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={100} required />
+      <Button size="sm" variant="outline">Send</Button>
+    </form> : null}
+    {status ? <span className="text-xs text-red-600">{status}</span> : null}
+  </span>;
 }
 
 function Markdown({ body, compact = false }: { body: string; compact?: boolean }) {

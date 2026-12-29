@@ -11,7 +11,7 @@ import (
 	"github.com/reddeaux/reddeaux/internal/service"
 )
 
-func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler, posts *PostHandler, comments *CommentHandler, search *SearchHandler) http.Handler {
+func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler, posts *PostHandler, comments *CommentHandler, search *SearchHandler, moderation *ModerationHandler, inbox *InboxHandler) http.Handler {
 	root := chi.NewRouter()
 	root.Use(middleware.RequestID)
 	root.Use(middleware.RealIP)
@@ -70,6 +70,26 @@ func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessio
 		api.Get("/posts/{postID}/comments", comments.Tree)
 		api.With(RequireSession, RateLimit(cacheProvider, "comment", 30, time.Minute)).Post("/posts/{postID}/comments", comments.Create)
 		api.With(RequireSession).Post("/comments/{commentID}/vote", comments.Vote)
+		api.With(RequireSession, RateLimit(cacheProvider, "report", 20, time.Hour)).Post("/posts/{postID}/report", moderation.ReportPost)
+		api.With(RequireSession, RateLimit(cacheProvider, "report", 20, time.Hour)).Post("/comments/{commentID}/report", moderation.ReportComment)
+		api.With(RequireSession).Post("/moderation/posts/{postID}/{action}", moderation.ActPost)
+		api.With(RequireSession).Post("/moderation/comments/{commentID}/{action}", moderation.ActComment)
+		api.With(RequireSession).Get("/communities/{slug}/reports", moderation.Reports)
+		api.With(RequireSession).Post("/communities/{slug}/reports/{reportID}/resolve", moderation.Resolve)
+		api.With(RequireSession).Get("/communities/{slug}/modlog", moderation.Log)
+		api.Route("/inbox", func(inboxRoutes chi.Router) {
+			inboxRoutes.Use(RequireSession)
+			inboxRoutes.Get("/", inbox.List)
+			inboxRoutes.Get("/unread-count", inbox.UnreadCount)
+			inboxRoutes.Post("/read-all", inbox.MarkAllRead)
+			inboxRoutes.Post("/{notificationID}/read", inbox.MarkRead)
+		})
+		api.Route("/messages", func(messageRoutes chi.Router) {
+			messageRoutes.Use(RequireSession)
+			messageRoutes.Get("/", inbox.Conversations)
+			messageRoutes.With(RateLimit(cacheProvider, "dm", 30, time.Minute)).Post("/", inbox.Send)
+			messageRoutes.Get("/{username}", inbox.Thread)
+		})
 		api.Get("/@{username}", communities.UserAt)
 		api.Get("/{prefix}/{slug}", communities.Dynamic)
 	})

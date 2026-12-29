@@ -69,6 +69,10 @@ Media is validated from file bytes and stored through the selected `local`, `s3`
 
 The home feed supports Hot, New, Top, and Controversial ranking, time filters, Card/Compact modes, text/link/gallery posts, safe Markdown rendering, and optimistic voting. Link previews use public-IP-only fetching with redirect and DNS validation.
 
+## Moderation, inbox, and chat
+
+Members can report posts and comments (once per target, 20/hour). Community moderators get a queue and mod log at `/mod/<slug>`, can dismiss or remove reported content, and can remove/restore/lock/unlock posts; every action is logged and authors are notified. Replies and removals land in `/inbox`. Direct messages are controlled by admin settings `feature.chat`, `chat.dm_policy` (`everyone` or `shared_community`), and `chat.max_message_length`.
+
 The API exposes `GET /healthz`, `GET /readyz`, and `GET /api/v1/system/status`.
 
 ## Kubernetes

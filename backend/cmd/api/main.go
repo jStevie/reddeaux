@@ -69,7 +69,9 @@ func main() {
 	postsRepository := repository.NewPosts(db)
 	postService := service.NewPosts(postsRepository, communities, settings, linkpreview.New(), storage)
 	postHandler := handler.NewPosts(postService)
-	commentService := service.NewComments(repository.NewComments(db), postService)
+	inboxService := service.NewInbox(repository.NewInbox(db), users, settings)
+	commentService := service.NewComments(repository.NewComments(db), postService, inboxService)
+	moderationService := service.NewModeration(repository.NewModeration(db), communities, inboxService)
 	commentHandler := handler.NewComments(commentService)
 	searchHandler := handler.NewSearch(service.NewSearch(repository.NewSearch(db), settings))
 
@@ -79,7 +81,7 @@ func main() {
 	go service.NewJobs(cacheProvider, postsRepository, logger).Start(jobContext)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, sessions, cacheProvider, authHandler, adminHandler, communityHandler, postHandler, commentHandler, searchHandler),
+		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, sessions, cacheProvider, authHandler, adminHandler, communityHandler, postHandler, commentHandler, searchHandler, handler.NewModeration(moderationService), handler.NewInbox(inboxService)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
