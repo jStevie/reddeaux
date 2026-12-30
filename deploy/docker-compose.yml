@@ -1,0 +1,154 @@
+name: reddeaux
+
+x-api-common: &api-common
+  image: reddeaux/backend:milestone-1
+  build:
+    context: ../backend
+    target: runner
+  environment: &api-environment
+    APP_ENV: ${APP_ENV:-development}
+    HTTP_ADDR: :8080
+    DB_MAX_OPEN_CONNS: ${DB_MAX_OPEN_CONNS:-20}
+    DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-5}
+    ALLOWED_ORIGIN: http://localhost:3000
+    FRONTEND_URL: http://localhost:3000
+    SETTINGS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    STORAGE_LOCAL_ROOT: /data/media
+    MEDIA_BASE_URL: /media
+  restart: on-failure
+
+services:
+  api-sqlite:
+    <<: *api-common
+    profiles: ["sqlite"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    environment:
+      <<: *api-environment
+      DB_DRIVER: sqlite
+      DATABASE_URL: /data/reddeaux.db
+      CACHE_DRIVER: memory
+    volumes:
+      - api-data:/data
+    networks:
+      default:
+        aliases:
+          - api
+
+  api-full:
+    <<: *api-common
+    profiles: ["full"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    environment:
+      <<: *api-environment
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://reddeaux:reddeaux-local@postgres:5432/reddeaux?sslmode=disable
+      CACHE_DRIVER: redis
+      REDIS_URL: redis://redis:6379/0
+      REDIS_PASSWORD: reddeaux-local
+    networks:
+      default:
+        aliases:
+          - api
+
+  api-replica:
+    <<: *api-common
+    profiles: ["replicas"]
+    environment:
+      <<: *api-environment
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://reddeaux:reddeaux-local@postgres:5432/reddeaux?sslmode=disable
+      CACHE_DRIVER: redis
+      REDIS_URL: redis://redis:6379/0
+      REDIS_PASSWORD: reddeaux-local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    profiles: ["sqlite", "full"]
+    image: reddeaux/frontend:milestone-1
+    build:
+      context: ../frontend
+      target: runner
+    environment:
+      API_INTERNAL_URL: http://api:8080
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    restart: on-failure
+
+  postgres:
+    profiles: ["full"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reddeaux
+      POSTGRES_USER: reddeaux
+      POSTGRES_PASSWORD: reddeaux-local
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reddeaux -d reddeaux"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    profiles: ["full"]
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "reddeaux-local"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "reddeaux-local", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    profiles: ["full"]
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    command: ["server", "/bitnami/minio/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: reddeaux
+      MINIO_ROOT_PASSWORD: reddeaux-local
+    volumes:
+      - minio-data:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    profiles: ["test"]
+    build:
+      context: ../backend
+      target: test
+    environment:
+      DB_DRIVER: sqlite
+      DATABASE_URL: ":memory:"
+      CACHE_DRIVER: memory
+
+  frontend:
+    profiles: ["test"]
+    build:
+      context: ../frontend
+      target: test
+
+  smoke:
+    profiles: ["smoke"]
+    image: curlimages/curl:8.12.1
+    entrypoint: ["sh", "/scripts/smoke-auth.sh"]
+    volumes:
+      - ../scripts:/scripts:ro
+    environment:
+      SMOKE_STORAGE_DRIVER: ${SMOKE_STORAGE_DRIVER:-local}
+
+volumes:
+  api-data:
+  postgres-data:
+  redis-data:
+  minio-data:

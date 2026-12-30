@@ -1,0 +1,1294 @@
+openapi: 3.1.0
+info:
+  title: Reddeaux API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /readyz:
+    get:
+      operationId: getReadiness
+      responses:
+        "200":
+          description: Database and cache are available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessResponse"
+        "503":
+          description: One or more dependencies are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessResponse"
+  /api/v1/system/status:
+    get:
+      operationId: getSystemStatus
+      summary: Report active providers and dependency health
+      responses:
+        "200":
+          description: Current system status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemStatus"
+  /api/v1/auth/methods:
+    get:
+      operationId: getAuthMethods
+      responses:
+        "200":
+          description: Enabled authentication methods
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMethods"
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated session
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: New authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+  /api/v1/auth/me:
+    get:
+      operationId: getCurrentUser
+      security:
+        - cookieSession: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/logout:
+    delete:
+      operationId: logout
+      security:
+        - cookieSession: []
+      responses:
+        "204":
+          description: Session revoked
+  /api/v1/auth/ecosystem/token:
+    post:
+      operationId: ecosystemLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EcosystemLoginRequest"
+      responses:
+        "200":
+          description: Authenticated ecosystem identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+  /api/v1/auth/oidc/start:
+    get:
+      operationId: startOidc
+      responses:
+        "302":
+          description: Redirect to configured identity provider
+  /api/v1/auth/oidc/callback:
+    get:
+      operationId: completeOidc
+      responses:
+        "302":
+          description: Redirect to the frontend after session creation
+  /api/v1/auth/github/start:
+    get:
+      operationId: startGithub
+      responses:
+        "302":
+          description: Redirect to GitHub
+  /api/v1/auth/github/callback:
+    get:
+      operationId: completeGithub
+      responses:
+        "302":
+          description: Redirect to the frontend after session creation
+  /api/v1/admin/settings/:
+    get:
+      operationId: listSettings
+      security:
+        - cookieSession: []
+      responses:
+        "200":
+          description: Platform settings with configured secrets redacted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings]
+                properties:
+                  settings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Setting"
+        "403":
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateSettings
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [settings]
+              properties:
+                settings:
+                  type: array
+                  maxItems: 100
+                  items:
+                    $ref: "#/components/schemas/SettingUpdate"
+      responses:
+        "204":
+          description: Settings encrypted and cache invalidated
+  /api/v1/routing:
+    get:
+      operationId: getRouting
+      responses:
+        "200":
+          description: Active community and user URL prefixes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoutingConfig"
+  /api/v1/communities:
+    get:
+      operationId: listCommunities
+      responses:
+        "200":
+          description: Public communities
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [communities]
+                properties:
+                  communities:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Community"
+    post:
+      operationId: createCommunity
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommunityRequest"
+      responses:
+        "201":
+          description: Community created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Community"
+  /api/v1/communities/{slug}:
+    get:
+      operationId: getCommunity
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Community
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Community"
+  /api/v1/communities/{slug}/join:
+    post:
+      operationId: joinCommunity
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Updated community membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Community"
+  /api/v1/communities/{slug}/membership:
+    delete:
+      operationId: leaveCommunity
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Updated community membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Community"
+  /api/v1/communities/{slug}/rules:
+    get:
+      operationId: getCommunityRules
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Ordered community rules
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rules]
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CommunityRule"
+    put:
+      operationId: replaceCommunityRules
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rules]
+              properties:
+                rules:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/RuleRequest"
+      responses:
+        "204":
+          description: Rules replaced
+  /api/v1/communities/{slug}/flairs:
+    get:
+      operationId: getCommunityFlairs
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: User and post flairs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [flairs]
+                properties:
+                  flairs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Flair"
+    post:
+      operationId: createCommunityFlair
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFlairRequest"
+      responses:
+        "201":
+          description: Flair created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flair"
+  /api/v1/media:
+    post:
+      operationId: uploadMedia
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Stored media object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredObject"
+  /api/v1/{prefix}/{slug}:
+    get:
+      operationId: resolveDynamicPrefix
+      parameters:
+        - name: prefix
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Community or public user profile
+  /api/v1/posts:
+    get:
+      operationId: listPosts
+      parameters:
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [hot, new, top, controversial]
+        - name: time
+          in: query
+          schema:
+            type: string
+            enum: [hour, day, week, month, year, all]
+        - name: community
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ranked posts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [posts]
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Post"
+    post:
+      operationId: createPost
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePostRequest"
+      responses:
+        "201":
+          description: Post created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+  /api/v1/posts/{postID}:
+    get:
+      operationId: getPost
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      responses:
+        "200":
+          description: Post detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+  /api/v1/posts/{postID}/vote:
+    post:
+      operationId: votePost
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [direction]
+              properties:
+                direction:
+                  type: integer
+                  enum: [-1, 0, 1]
+      responses:
+        "200":
+          description: Updated post tally
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+  /api/v1/posts/{postID}/comments:
+    get:
+      operationId: getCommentTree
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      responses:
+        "200":
+          description: Nested comment tree
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comments]
+                properties:
+                  comments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Comment"
+    post:
+      operationId: createComment
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+      responses:
+        "201":
+          description: Created comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+  /api/v1/comments/{commentID}/vote:
+    post:
+      operationId: voteComment
+      security:
+        - cookieSession: []
+      parameters:
+        - name: commentID
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [direction]
+              properties:
+                direction:
+                  type: integer
+                  enum: [-1, 0, 1]
+      responses:
+        "200":
+          description: Updated comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+  /api/v1/search:
+    get:
+      operationId: globalSearch
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        "200":
+          description: Communities, posts, and users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SearchResult"
+  /api/v1/posts/{postID}/report:
+    post:
+      operationId: reportPost
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportRequest"
+      responses:
+        "201": { description: Report queued for community moderators }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/comments/{commentID}/report:
+    post:
+      operationId: reportComment
+      security:
+        - cookieSession: []
+      parameters:
+        - name: commentID
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportRequest"
+      responses:
+        "201": { description: Report queued for community moderators }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/moderation/posts/{postID}/{action}:
+    post:
+      operationId: moderatePost
+      description: Moderator-only. Action is remove, restore, lock, or unlock.
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/PostID"
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [remove, restore, lock, unlock] }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: Action applied and logged }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/moderation/comments/{commentID}/{action}:
+    post:
+      operationId: moderateComment
+      description: Moderator-only. Action is remove or restore.
+      security:
+        - cookieSession: []
+      parameters:
+        - name: commentID
+          in: path
+          required: true
+          schema: { type: string }
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [remove, restore] }
+      responses:
+        "200": { description: Action applied and logged }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/communities/{slug}/reports:
+    get:
+      operationId: listReports
+      description: Moderator-only report queue, oldest first.
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, actioned, dismissed], default: open }
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reports]
+                properties:
+                  reports:
+                    type: array
+                    items: { $ref: "#/components/schemas/Report" }
+  /api/v1/communities/{slug}/reports/{reportID}/resolve:
+    post:
+      operationId: resolveReport
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+        - name: reportID
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [dismiss, remove] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: Report resolved }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/communities/{slug}/modlog:
+    get:
+      operationId: listModLog
+      security:
+        - cookieSession: []
+      parameters:
+        - $ref: "#/components/parameters/CommunitySlug"
+      responses:
+        "200":
+          description: Most recent moderator actions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [actions]
+                properties:
+                  actions:
+                    type: array
+                    items: { $ref: "#/components/schemas/ModAction" }
+  /api/v1/inbox/:
+    get:
+      operationId: listNotifications
+      security:
+        - cookieSession: []
+      parameters:
+        - name: unread
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Notifications, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications]
+                properties:
+                  notifications:
+                    type: array
+                    items: { $ref: "#/components/schemas/Notification" }
+  /api/v1/inbox/unread-count:
+    get:
+      operationId: unreadCount
+      security:
+        - cookieSession: []
+      responses:
+        "200":
+          description: Unread notification and direct message counts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications, messages]
+                properties:
+                  notifications: { type: integer }
+                  messages: { type: integer }
+  /api/v1/inbox/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      security:
+        - cookieSession: []
+      responses:
+        "200": { description: All notifications marked read }
+  /api/v1/inbox/{notificationID}/read:
+    post:
+      operationId: markNotificationRead
+      security:
+        - cookieSession: []
+      parameters:
+        - name: notificationID
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Notification marked read }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/messages/:
+    get:
+      operationId: listConversations
+      description: Requires feature.chat. One entry per peer with the latest message.
+      security:
+        - cookieSession: []
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversations]
+                properties:
+                  conversations:
+                    type: array
+                    items: { $ref: "#/components/schemas/Conversation" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: sendDirectMessage
+      description: Subject to feature.chat, chat.dm_policy, and chat.max_message_length.
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipient, body]
+              properties:
+                recipient: { type: string }
+                body: { type: string, minLength: 1 }
+      responses:
+        "201":
+          description: Sent message
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DirectMessage" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/messages/{username}:
+    get:
+      operationId: getConversation
+      description: Returns the thread and marks incoming messages read.
+      security:
+        - cookieSession: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Messages oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items: { $ref: "#/components/schemas/DirectMessage" }
+        "404": { $ref: "#/components/responses/Error" }
+components:
+  parameters:
+    PostID:
+      name: postID
+      in: path
+      required: true
+      schema:
+        type: string
+    CommunitySlug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-z0-9_]{3,24}$"
+  securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: reddeaux_session
+  responses:
+    Error:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: string
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        mode:
+          type: string
+    ReadinessResponse:
+      type: object
+      additionalProperties: false
+      required: [status, database, cache]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        database:
+          $ref: "#/components/schemas/ComponentResponse"
+        cache:
+          $ref: "#/components/schemas/ComponentResponse"
+    ComponentResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        error:
+          type: string
+    SystemStatus:
+      type: object
+      additionalProperties: false
+      required: [environment, database, cache, databaseReady, cacheReady, checkedAt]
+      properties:
+        environment:
+          type: string
+        database:
+          type: string
+          enum: [sqlite, postgres, supabase]
+        cache:
+          type: string
+          enum: [memory, redis]
+        databaseReady:
+          type: boolean
+        cacheReady:
+          type: boolean
+        checkedAt:
+          type: string
+          format: date-time
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email, username, displayName, roles, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        displayName:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AuthResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+    AuthMethods:
+      type: object
+      required: [local, registration, oidc, github, ecosystem]
+      properties:
+        local:
+          type: boolean
+        registration:
+          type: boolean
+        oidc:
+          type: boolean
+        oidcProvider:
+          type: string
+        github:
+          type: boolean
+        ecosystem:
+          type: boolean
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    RegisterRequest:
+      allOf:
+        - $ref: "#/components/schemas/LoginRequest"
+        - type: object
+          required: [username, displayName]
+          properties:
+            username:
+              type: string
+              minLength: 3
+              maxLength: 24
+            displayName:
+              type: string
+              minLength: 1
+              maxLength: 80
+            password:
+              type: string
+              minLength: 12
+              maxLength: 128
+    EcosystemLoginRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    Setting:
+      type: object
+      required: [key, value, secret, updatedAt]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+        secret:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    SettingUpdate:
+      type: object
+      additionalProperties: false
+      required: [key, value]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+    RoutingConfig:
+      type: object
+      required: [communityPrefix, userPrefix]
+      properties:
+        communityPrefix:
+          type: string
+        userPrefix:
+          type: string
+    Community:
+      type: object
+      required: [id, slug, name, description, visibility, memberCount, joined, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        visibility:
+          type: string
+          enum: [public, private]
+        memberCount:
+          type: integer
+        joined:
+          type: boolean
+        role:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateCommunityRequest:
+      type: object
+      additionalProperties: false
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9_]{3,24}$"
+        name:
+          type: string
+        description:
+          type: string
+        visibility:
+          type: string
+          enum: [public, private]
+        rules:
+          type: array
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/RuleRequest"
+    RuleRequest:
+      type: object
+      required: [title, description]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+    CommunityRule:
+      allOf:
+        - $ref: "#/components/schemas/RuleRequest"
+        - type: object
+          required: [id, position]
+          properties:
+            id:
+              type: string
+            position:
+              type: integer
+    CreateFlairRequest:
+      type: object
+      required: [kind, label]
+      properties:
+        kind:
+          type: string
+          enum: [user, post]
+        label:
+          type: string
+        color:
+          type: string
+        position:
+          type: integer
+    Flair:
+      allOf:
+        - $ref: "#/components/schemas/CreateFlairRequest"
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+    StoredObject:
+      type: object
+      required: [key, contentType, size, url]
+      properties:
+        key:
+          type: string
+        contentType:
+          type: string
+        size:
+          type: integer
+          format: int64
+        url:
+          type: string
+    Post:
+      type: object
+      required: [id, communityId, communitySlug, communityName, authorId, authorUsername, authorDisplayName, postType, title, body, score, upvotes, downvotes, viewerVote, commentCount, media, isPinned, isLocked, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        communityId: { type: string }
+        communitySlug: { type: string }
+        communityName: { type: string }
+        authorId: { type: string }
+        authorUsername: { type: string }
+        authorDisplayName: { type: string }
+        postType:
+          type: string
+          enum: [text, link, gallery]
+        title: { type: string }
+        body: { type: string }
+        linkUrl: { type: string }
+        ogTitle: { type: string }
+        ogDescription: { type: string }
+        ogImageUrl: { type: string }
+        flairId: { type: string }
+        flairLabel: { type: string }
+        flairColor: { type: string }
+        score: { type: integer }
+        upvotes: { type: integer }
+        downvotes: { type: integer }
+        viewerVote:
+          type: integer
+          enum: [-1, 0, 1]
+        commentCount: { type: integer }
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostMedia"
+        isPinned: { type: boolean }
+        isLocked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PostMedia:
+      type: object
+      required: [storageKey, url, contentType, position]
+      properties:
+        id: { type: string }
+        storageKey: { type: string }
+        url: { type: string }
+        contentType: { type: string }
+        position: { type: integer }
+    CreatePostRequest:
+      type: object
+      required: [communitySlug, postType, title]
+      properties:
+        communitySlug: { type: string }
+        postType:
+          type: string
+          enum: [text, link, gallery]
+        title: { type: string, minLength: 3, maxLength: 300 }
+        body: { type: string, maxLength: 40000 }
+        linkUrl: { type: string, format: uri }
+        flairId: { type: string }
+        media:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/PostMedia"
+    Comment:
+      type: object
+      required: [id, postId, authorId, authorUsername, authorDisplayName, body, score, upvotes, downvotes, viewerVote, depth, isRemoved, createdAt, updatedAt, children]
+      properties:
+        id: { type: string }
+        postId: { type: string }
+        authorId: { type: string }
+        authorUsername: { type: string }
+        authorDisplayName: { type: string }
+        parentId: { type: string }
+        body: { type: string }
+        score: { type: integer }
+        upvotes: { type: integer }
+        downvotes: { type: integer }
+        viewerVote: { type: integer, enum: [-1, 0, 1] }
+        depth: { type: integer }
+        isRemoved: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/Comment"
+    CreateCommentRequest:
+      type: object
+      required: [body]
+      properties:
+        parentId:
+          type: string
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+    SearchResult:
+      type: object
+      required: [type, id, title, subtitle, url]
+      properties:
+        type:
+          type: string
+          enum: [community, post, user]
+        id: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        url: { type: string }
+        communitySlug: { type: string }
+    CreateReportRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 100 }
+        details: { type: string, maxLength: 1000 }
+    Report:
+      type: object
+      required: [id, targetType, targetId, postId, targetExcerpt, reporterUsername, reason, status, createdAt]
+      properties:
+        id: { type: string }
+        communityId: { type: string }
+        reporterUsername: { type: string }
+        targetType: { type: string, enum: [post, comment] }
+        targetId: { type: string }
+        postId: { type: string }
+        targetExcerpt: { type: string }
+        reason: { type: string }
+        details: { type: string }
+        status: { type: string, enum: [open, actioned, dismissed] }
+        resolution: { type: string }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time }
+    ModAction:
+      type: object
+      required: [id, moderatorUsername, action, targetType, targetId, createdAt]
+      properties:
+        id: { type: string }
+        moderatorUsername: { type: string }
+        action: { type: string }
+        targetType: { type: string }
+        targetId: { type: string }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      required: [id, kind, title, body, link, isRead, createdAt]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [reply, moderation] }
+        title: { type: string }
+        body: { type: string }
+        link: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Conversation:
+      type: object
+      required: [peerId, peerUsername, peerDisplayName, lastMessage, lastAt, unread]
+      properties:
+        peerId: { type: string }
+        peerUsername: { type: string }
+        peerDisplayName: { type: string }
+        lastMessage: { type: string }
+        lastAt: { type: string, format: date-time }
+        unread: { type: integer }
+    DirectMessage:
+      type: object
+      required: [id, senderId, senderUsername, body, isRead, createdAt]
+      properties:
+        id: { type: string }
+        senderId: { type: string }
+        senderUsername: { type: string }
+        body: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }
