@@ -11,6 +11,7 @@ data:
   DB_MAX_OPEN_CONNS: "20"
   DB_MAX_IDLE_CONNS: "5"
   DB_CONN_MAX_LIFETIME: 30m
+  TRUST_PROXY: "true"
   ALLOWED_ORIGIN: https://community.example.com
   FRONTEND_URL: https://community.example.com
   REDIS_URL: redis://reddeaux-redis:6379/0

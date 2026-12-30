@@ -15,14 +15,14 @@ x-api-common: &api-common
     SETTINGS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     STORAGE_LOCAL_ROOT: /data/media
     MEDIA_BASE_URL: /media
-  ports:
-    - "127.0.0.1:${API_PORT:-8080}:8080"
   restart: on-failure
 
 services:
   api-sqlite:
     <<: *api-common
     profiles: ["sqlite"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
     environment:
       <<: *api-environment
       DB_DRIVER: sqlite
@@ -38,6 +38,8 @@ services:
   api-full:
     <<: *api-common
     profiles: ["full"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
     environment:
       <<: *api-environment
       DB_DRIVER: postgres
@@ -49,6 +51,22 @@ services:
       default:
         aliases:
           - api
+
+  api-replica:
+    <<: *api-common
+    profiles: ["replicas"]
+    environment:
+      <<: *api-environment
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://reddeaux:reddeaux-local@postgres:5432/reddeaux?sslmode=disable
+      CACHE_DRIVER: redis
+      REDIS_URL: redis://redis:6379/0
+      REDIS_PASSWORD: reddeaux-local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   web:
     profiles: ["sqlite", "full"]

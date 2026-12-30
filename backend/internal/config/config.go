@@ -16,6 +16,7 @@ type Config struct {
 	Cache         Cache
 	EncryptionKey string
 	AllowedOrigin string
+	TrustProxy    bool
 	FrontendURL   string
 	StorageRoot   string
 	MediaBaseURL  string
@@ -86,6 +87,7 @@ func Load() (Config, error) {
 		HTTPAddr:      value("HTTP_ADDR", ":8080"),
 		ShutdownTime:  shutdown,
 		AllowedOrigin: value("ALLOWED_ORIGIN", "http://localhost:3000"),
+		TrustProxy:    strings.EqualFold(value("TRUST_PROXY", "false"), "true"),
 		FrontendURL:   value("FRONTEND_URL", "http://localhost:3000"),
 		StorageRoot:   value("STORAGE_LOCAL_ROOT", "data/media"),
 		MediaBaseURL:  value("MEDIA_BASE_URL", "/media"),

@@ -19,6 +19,13 @@ spec:
         app: reddeaux-backend
     spec:
       terminationGracePeriodSeconds: 30
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: reddeaux-backend
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -130,3 +137,14 @@ spec:
         target:
           type: Utilization
           averageUtilization: 70
+---
+piVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: reddeaux-backend
+  namespace: reddeaux
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: reddeaux-backend

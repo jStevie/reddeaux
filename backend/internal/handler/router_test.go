@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -149,6 +150,7 @@ func testRouter(t *testing.T) (http.Handler, repository.UserRepository, *service
 		service.NewSystem("test", db, cacheProvider),
 		"test",
 		"http://localhost:3000",
+		false,
 		sessions,
 		cacheProvider,
 		NewAuth(authService, externalAuth, sessions, settings, "http://localhost:3000", "test"),
@@ -177,5 +179,41 @@ func assertStatus(t *testing.T, router http.Handler, method, path, token, origin
 	router.ServeHTTP(response, request)
 	if response.Code != expected {
 		t.Fatalf("%s %s status = %d, want %d, body = %s", method, path, response.Code, expected, response.Body.String())
+	}
+}
+
+func TestHardeningHeadersBodyLimitAndSpoofedIP(t *testing.T) {
+	router, _, _, _, cleanup := testRouter(t)
+	defer cleanup()
+
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/system/status", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	for header, want := range map[string]string{"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Cache-Control": "no-store"} {
+		if got := response.Header().Get(header); got != want {
+			t.Fatalf("%s = %q, want %q", header, got, want)
+		}
+	}
+
+	oversized := strings.NewReader(`{"email":"` + strings.Repeat("a", 2<<20) + `"}`)
+	request = httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/auth/login", oversized)
+	request.Header.Set("Content-Type", "application/json")
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code < 400 || response.Code >= 500 {
+		t.Fatalf("oversized body status = %d, want 4xx", response.Code)
+	}
+
+	limited := false
+	for i := 0; i < 12; i++ {
+		request = httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{}`))
+		request.RemoteAddr = "203.0.113.9:4000"
+		request.Header.Set("X-Forwarded-For", "198.51.100."+strconv.Itoa(i+1))
+		response = httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		limited = limited || response.Code == http.StatusTooManyRequests
+	}
+	if !limited {
+		t.Fatal("spoofed X-Forwarded-For bypassed the login rate limit")
 	}
 }

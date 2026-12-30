@@ -11,10 +11,14 @@ import (
 	"github.com/reddeaux/reddeaux/internal/service"
 )
 
-func NewRouter(system *service.SystemService, mode, allowedOrigin string, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler, posts *PostHandler, comments *CommentHandler, search *SearchHandler, moderation *ModerationHandler, inbox *InboxHandler) http.Handler {
+func NewRouter(system *service.SystemService, mode, allowedOrigin string, trustProxy bool, sessions *service.SessionService, cacheProvider cache.Provider, auth *AuthHandler, admin *AdminHandler, communities *CommunityHandler, posts *PostHandler, comments *CommentHandler, search *SearchHandler, moderation *ModerationHandler, inbox *InboxHandler) http.Handler {
 	root := chi.NewRouter()
 	root.Use(middleware.RequestID)
-	root.Use(middleware.RealIP)
+	if trustProxy {
+		root.Use(middleware.RealIP)
+	}
+	root.Use(SecurityHeaders)
+	root.Use(LimitBody(1<<20, "/api/v1/media"))
 	root.Use(middleware.Recoverer)
 	root.Use(middleware.Timeout(15 * time.Second))
 	root.Use(CSRFProtection(allowedOrigin))

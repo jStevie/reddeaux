@@ -73,6 +73,13 @@ The home feed supports Hot, New, Top, and Controversial ranking, time filters, C
 
 Members can report posts and comments (once per target, 20/hour). Community moderators get a queue and mod log at `/mod/<slug>`, can dismiss or remove reported content, and can remove/restore/lock/unlock posts; every action is logged and authors are notified. Replies and removals land in `/inbox`. Direct messages are controlled by admin settings `feature.chat`, `chat.dm_policy` (`everyone` or `shared_community`), and `chat.max_message_length`.
 
+## Hardening, replicas, and demo data
+
+The API sets security headers, caps JSON bodies at 1 MiB (uploads keep their own limit), and only trusts `X-Forwarded-For`/`X-Real-IP` when `TRUST_PROXY=true` (set in the K8s ConfigMap; the ingress must overwrite `X-Real-IP`). Kubernetes runs at least two backend replicas with a PodDisruptionBudget and hostname topology spread; sessions, rate limits, and the hot-score job lock live in Redis, so replicas are interchangeable.
+
+- `make replica-check` starts a second API replica on the full profile and verifies cross-replica sessions, a 400-request load run with zero errors, and shared rate limits.
+- `make seed-demo` (after `make seed-admin`, with `ADMIN_EMAIL` set) idempotently creates a `welcome` community with rules and two posts.
+
 The API exposes `GET /healthz`, `GET /readyz`, and `GET /api/v1/system/status`.
 
 ## Kubernetes

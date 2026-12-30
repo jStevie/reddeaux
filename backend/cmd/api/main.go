@@ -81,7 +81,7 @@ func main() {
 	go service.NewJobs(cacheProvider, postsRepository, logger).Start(jobContext)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, sessions, cacheProvider, authHandler, adminHandler, communityHandler, postHandler, commentHandler, searchHandler, handler.NewModeration(moderationService), handler.NewInbox(inboxService)),
+		Handler:           handler.NewRouter(system, cfg.Environment, cfg.AllowedOrigin, cfg.TrustProxy, sessions, cacheProvider, authHandler, adminHandler, communityHandler, postHandler, commentHandler, searchHandler, handler.NewModeration(moderationService), handler.NewInbox(inboxService)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

@@ -176,3 +176,9 @@ curl -fsS -b "${cookie}" "${api_url}/api/v1/inbox/unread-count" | grep -q '"mess
 curl -fsS -b "${cookie}" "${api_url}/api/v1/messages/" | grep -q '"peerUsername":"reporter_one"'
 curl -fsS -b "${cookie}" "${api_url}/api/v1/messages/reporter_one" | grep -q 'hello from the smoke test'
 curl -fsS -b "${cookie}" "${api_url}/api/v1/inbox/unread-count" | grep -q '"messages":0'
+
+# Milestone 7: hardening headers and seeded demo data.
+curl -fsSI "${api_url}/healthz" | grep -qi '^x-content-type-options: nosniff'
+curl -fsSI "${api_url}/healthz" | grep -qi '^x-frame-options: DENY'
+curl -fsS "${api_url}/api/v1/communities/welcome" | grep -q '"slug":"welcome"'
+curl -fsS "${api_url}/api/v1/posts?community=welcome" | grep -q 'Welcome to Reddeaux'

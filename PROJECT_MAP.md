@@ -33,21 +33,19 @@
 - ✅ **Milestone 3:** Dynamic prefixes, communities/rules/membership/flairs, validated media uploads, and local/S3/R2/MinIO providers verified (`HEAD`).
 - ✅ **Milestone 4:** Text/link/gallery posts, safe OpenGraph previews, race-safe votes, Hot/New/Top/Controversial feeds, Markdown UI, and distributed hot-score jobs verified (`HEAD`).
 - ✅ **Milestone 5:** Recursive-CTE nested comments (5000-row cap), race-safe comment votes, optimistic voting UI, escaped global search, and per-IP rate limits verified on both profiles (`HEAD`).
-- ✅ **Milestone 6:** Reports, mod queue/log, remove/restore/lock, reply/removal notifications, configurable DMs (eature.chat, chat.dm_policy, chat.max_message_length), inbox UI verified on both profiles (HEAD).
-- ⏳ Milestone 7: Hardening, replica lock/load checks, seed CLI, and final polish.
+- ✅ **Milestone 6:** Reports, mod queue/log, remove/restore/lock, reply/removal notifications, configurable DMs (feature.chat, chat.dm_policy, chat.max_message_length), inbox UI verified on both profiles (HEAD).
+- ✅ **Milestone 7:** Security headers, 1 MiB body cap, TRUST_PROXY-gated client IP, seed-demo, two-replica session/lock/rate-limit/load check, K8s PDB and topology spread verified on both profiles (HEAD).
 
-## Active checkpoint: Milestone 7
+## Active checkpoint: complete
 
-Status: not started. Scope: hardening, replica lock/load checks, seed CLI, final polish.
+All seven milestones are verified. Remaining work is operational (real secrets, TLS, backups).
 
 ### Tried & rejected
 
-- Unescaped LIKE search was rejected by Auditor (wildcard abuse); now ESCAPE-d.
-- Unbounded comment tree was rejected by Critic; capped at 5000 rows ordered parents-first.
-- Searching/commenting without rate limits was rejected by Auditor; limits added.
-- Per-user report flood was rejected by Critic; unique reporter/target plus 20/hour limit.
-- Non-atomic report resolution was rejected by Critic; resolve uses an open-status guard (409 if closed).
-- Open DMs were rejected by Auditor; policy (everyone/shared_community), length cap and 30/min limit added.
+- Always-on RealIP was rejected by Auditor (spoofed X-Forwarded-For bypassed rate limits); now gated by TRUST_PROXY.
+- Per-host cookie jar in the replica check was a test artifact, not a session bug; the token is passed explicitly.
+- Aliasing the replica as the 'api' alias was rejected by Critic: random DNS balancing makes the check non-deterministic.
+- Unbounded JSON bodies were rejected by Auditor; capped globally with a media exemption.
 
 ## Verified commands
 
@@ -72,7 +70,7 @@ $env:Path += ";$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
 
 ## Handoff
 
-- Exact next task: Milestone 7 gauntlet. Host has no make; run the Docker commands above directly. Smoke needs a seeded admin (make smoke-* seeds it).
+- Exact next task: none queued. Host has no make; run the Docker commands above directly (replica-check is in the Makefile). Smoke needs a seeded admin (make smoke-* seeds it).
 - Secrets: copy `deploy/k8s/secret.example.yaml`, replace every `CHANGE_ME`, and keep the real file untracked.
 - SQLite/memory are single-node choices only; production uses Postgres and password-protected Redis.
 - Known limitation: MinIO is present for the full local topology; the application storage provider arrives in Milestone 3.
